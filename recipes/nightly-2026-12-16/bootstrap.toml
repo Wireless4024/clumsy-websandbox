@@ -1,0 +1,44 @@
+# Adapted from rust-playground-inbrowser. See THIRD_PARTY.md.
+profile = "compiler"
+change-id = "ignore"
+
+[llvm]
+download-ci-llvm = true
+
+[rust]
+codegen-backends = ["llvm"]
+deny-warnings = false
+llvm-tools = false
+llvm-bitcode-linker = false
+debug = false
+# The compiler profile enables these even in optimized builds. Match nightly.
+debug-assertions = false
+debug-logging = false
+debuginfo-level = 0
+download-rustc = false
+incremental = false
+
+[build]
+docs = false
+extended = false
+tools = []
+host = ["wasm32-wasip1-threads"]
+target = ["wasm32-wasip1-threads"]
+locked-deps = true
+
+[install]
+prefix = "dist"
+sysconfdir = "etc"
+
+# The Wasm compiler embeds Cranelift. Native stage 1 builds std with LLVM.
+[target.wasm32-wasip1-threads]
+codegen-backends = ["cranelift"]
+wasi-root = "@SDK@/share/wasi-sysroot"
+linker = "@SDK@/bin/clang"
+cc = "@SDK@/bin/clang"
+cxx = "@SDK@/bin/clang++"
+ar = "@SDK@/bin/llvm-ar"
+
+# Proc macros run under WASI, not the snippet's wasm32-unknown-unknown target.
+[target.wasm32-wasip1]
+wasi-root = "@SDK@/share/wasi-sysroot"

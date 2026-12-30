@@ -1,0 +1,67 @@
+diff --git a/libwild/src/args/wasm.rs b/libwild/src/args/wasm.rs
+index 6591742..7ca5d8c 100644
+--- a/libwild/src/args/wasm.rs
++++ b/libwild/src/args/wasm.rs
+@@ -161,6 +161,10 @@ impl platform::Args for WasmArgs {
+         &self.export_symbols
+     }
+ 
++    fn required_export_symbol_names(&self) -> &[String] {
++        &self.required_export_symbols
++    }
++
+     fn lib_search_path(&self) -> &[Box<std::path::Path>] {
+         &self.lib_search_path
+     }
+diff --git a/libwild/src/platform.rs b/libwild/src/platform.rs
+index e938967..0a6533e 100644
+--- a/libwild/src/platform.rs
++++ b/libwild/src/platform.rs
+@@ -1729,6 +1729,12 @@ pub(crate) trait Args: std::fmt::Debug + Send + Sync + 'static {
+         &[]
+     }
+ 
++    /// Exported names that must resolve to a definition. Like `--undefined`, each one loads the
++    /// archive member that defines it.
++    fn required_export_symbol_names(&self) -> &[String] {
++        &[]
++    }
++
+     fn symbol_names_to_wrap(&self) -> &[String] {
+         &[]
+     }
+diff --git a/libwild/src/resolution.rs b/libwild/src/resolution.rs
+index ce5aec9..62ab43c 100644
+--- a/libwild/src/resolution.rs
++++ b/libwild/src/resolution.rs
+@@ -1263,9 +1263,10 @@ fn load_prelude<'scope, 'data, P: Platform>(
+         }
+     }
+ 
+-    // Exact entries in a Mach-O exported-symbols list act as undefined roots. This causes an
+-    // archive member defining the symbol to be loaded. Unlike --undefined, these names don't need
+-    // synthetic prelude symbols because we diagnose missing definitions after resolution.
++    // Exact entries in a Mach-O exported-symbols list and Wasm `--export` names act as undefined
++    // roots. This causes an archive member defining the symbol to be loaded. Unlike --undefined,
++    // these names don't need synthetic prelude symbols because we diagnose missing definitions
++    // after resolution.
+     for name in resources.symbol_db.required_export_symbols() {
+         load_symbol_named(resources, &mut SymbolId::undefined(), name, scope);
+     }
+diff --git a/libwild/src/symbol_db.rs b/libwild/src/symbol_db.rs
+index 97afaad..597f1bc 100644
+--- a/libwild/src/symbol_db.rs
++++ b/libwild/src/symbol_db.rs
+@@ -621,6 +621,12 @@ impl<'data, P: Platform> SymbolDb<'data, P> {
+         self.export_list
+             .iter()
+             .flat_map(|export_list| export_list.required_symbols())
++            .chain(
++                self.args
++                    .required_export_symbol_names()
++                    .iter()
++                    .map(|name| name.as_bytes()),
++            )
+     }
+ 
+     /// Restores name-table entries for wrapped symbols to their original (pre-wrap) definitions.

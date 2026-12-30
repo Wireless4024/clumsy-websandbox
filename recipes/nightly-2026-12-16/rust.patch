@@ -1,0 +1,2951 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index ff02f1ff9..43ddbbfa3 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -8,7 +8,7 @@ version = "0.27.1"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "e567177890eb1617b1f774005b66b26b2377afd138a2ca37aae7d8f0c81429d4"
+ dependencies = [
+- "gimli",
++ "gimli 0.34.0",
+ ]
+ 
+ [[package]]
+@@ -184,6 +184,12 @@ dependencies = [
+  "object 0.39.1",
+ ]
+ 
++[[package]]
++name = "arbitrary"
++version = "1.5.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "3bc62ac97cc33321f50863d514c3bc38a453947a8f9e781137e47c7401020aed"
++
+ [[package]]
+ name = "arrayvec"
+ version = "0.7.9"
+@@ -294,6 +300,12 @@ dependencies = [
+  "serde",
+ ]
+ 
++[[package]]
++name = "bitflags"
++version = "1.3.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "bef38d45163c2f1dde094a7dfd33ccf595c92905c8f8f4fdc18d06fb1037718a"
++
+ [[package]]
+ name = "bitflags"
+ version = "2.13.2"
+@@ -385,6 +397,9 @@ name = "bumpalo"
+ version = "3.20.4"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "87a0cf66fd1eb2fb7b822cb78370d82303750809bc6ba855f3f58e517d3238db"
++dependencies = [
++ "allocator-api2",
++]
+ 
+ [[package]]
+ name = "bytecheck"
+@@ -594,6 +609,18 @@ version = "1.1.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "c8d4a3bb8b1e0c1050499d1815f5ab16d04f0959b233085fb31653fbfc9d98f9"
+ 
++[[package]]
++name = "clif-to-wasm"
++version = "0.4.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "c0a49c19ae35074ed859958b98676e6115f2e3ce94598661168d82b6d360c9fe"
++dependencies = [
++ "cranelift-codegen",
++ "cranelift-module",
++ "hashbrown 0.17.2",
++ "wasm-encoder 0.263.0",
++]
++
+ [[package]]
+ name = "clippy"
+ version = "0.1.102"
+@@ -891,6 +918,194 @@ dependencies = [
+  "libc",
+ ]
+ 
++[[package]]
++name = "cranelift-assembler-x64"
++version = "0.138.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "0487d91decce9a2d7e0ea1ed15462b15e446de12f5c425812c7aa5e35fe72217"
++dependencies = [
++ "cranelift-assembler-x64-meta",
++]
++
++[[package]]
++name = "cranelift-assembler-x64-meta"
++version = "0.138.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "191b67d28ba1b977557df63d538cf7941df885e4071db668476df5ee2e3eea40"
++dependencies = [
++ "cranelift-srcgen",
++]
++
++[[package]]
++name = "cranelift-bforest"
++version = "0.138.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "e6dc667f64a03015c29c0e7d4c20837b4d2a353354fa56dc8da7c3b026ad56e4"
++dependencies = [
++ "cranelift-entity",
++ "wasmtime-internal-core",
++]
++
++[[package]]
++name = "cranelift-bitset"
++version = "0.138.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "7d35c0205801aea47b2040cb7f546ebef04eaaa9bf739e18130ff245ad0d1f58"
++dependencies = [
++ "wasmtime-internal-core",
++]
++
++[[package]]
++name = "cranelift-codegen"
++version = "0.138.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "12e2ddbf249ae2d83eeba9ede2d630e3fe4ab52b8ed457f48b0f42837db2acdd"
++dependencies = [
++ "bumpalo",
++ "cranelift-assembler-x64",
++ "cranelift-bforest",
++ "cranelift-bitset",
++ "cranelift-codegen-meta",
++ "cranelift-codegen-shared",
++ "cranelift-control",
++ "cranelift-entity",
++ "cranelift-isle",
++ "gimli 0.33.0",
++ "hashbrown 0.17.2",
++ "libm",
++ "log",
++ "pulley-interpreter",
++ "regalloc2",
++ "rustc-hash 2.1.4",
++ "serde",
++ "smallvec",
++ "target-lexicon",
++ "wasmtime-internal-core",
++]
++
++[[package]]
++name = "cranelift-codegen-meta"
++version = "0.138.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "d51e9d8f3305b3728ab7d5a6d7012167d4ac2a2ac4c384c77fa01ec0b475b757"
++dependencies = [
++ "cranelift-assembler-x64-meta",
++ "cranelift-codegen-shared",
++ "cranelift-srcgen",
++ "heck",
++ "pulley-interpreter",
++]
++
++[[package]]
++name = "cranelift-codegen-shared"
++version = "0.138.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "041df7e0b0d62718eae8fc7f3760e8fe0a4f5f5d22742e10af69ea657048f6d9"
++
++[[package]]
++name = "cranelift-control"
++version = "0.138.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "5d8d480044d682eae72505c937e5dab8e0be93c288f5224721e2ff69b289d42e"
++dependencies = [
++ "arbitrary",
++]
++
++[[package]]
++name = "cranelift-entity"
++version = "0.138.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "92b8d61e08826cd7184396a2a0243841939493125ac7c7197b5a5c177bf596d6"
++dependencies = [
++ "cranelift-bitset",
++ "wasmtime-internal-core",
++]
++
++[[package]]
++name = "cranelift-frontend"
++version = "0.138.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "fb523c497dee35c50df5bcab58d78d028663c5d2122b75d57c06295c1452c293"
++dependencies = [
++ "cranelift-codegen",
++ "hashbrown 0.17.2",
++ "log",
++ "smallvec",
++ "target-lexicon",
++]
++
++[[package]]
++name = "cranelift-isle"
++version = "0.138.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "b2979ad82be7544eac09e1390588a954c874052bd506469baa79a53fb264b0cd"
++
++[[package]]
++name = "cranelift-jit"
++version = "0.138.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "30608637593b6257065d3ab82dab893873e58a60717261322c53c460e845f5f6"
++dependencies = [
++ "anyhow",
++ "cranelift-codegen",
++ "cranelift-control",
++ "cranelift-entity",
++ "cranelift-module",
++ "cranelift-native",
++ "libc",
++ "log",
++ "memmap2 0.9.12",
++ "region",
++ "target-lexicon",
++ "wasmtime-internal-jit-icache-coherence",
++ "windows-sys 0.61.2",
++]
++
++[[package]]
++name = "cranelift-module"
++version = "0.138.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "4ba3f29579a9e4b686c053c4bcb8c2a3f5163e1590f8ff1b494cd5b8ac48b9b9"
++dependencies = [
++ "anyhow",
++ "cranelift-codegen",
++ "cranelift-control",
++ "hashbrown 0.17.2",
++]
++
++[[package]]
++name = "cranelift-native"
++version = "0.138.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "f4d64c2ab3f00f607aceb5d28b72638393c364fcf2b917e7b68edd24cbcc2122"
++dependencies = [
++ "cranelift-codegen",
++ "libc",
++ "mach2 0.6.0",
++ "target-lexicon",
++]
++
++[[package]]
++name = "cranelift-object"
++version = "0.138.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "d0e2bdd5fc4e89943516b6a30d31c4e43d26d2e981719317edf0374a342b6909"
++dependencies = [
++ "anyhow",
++ "cranelift-codegen",
++ "cranelift-control",
++ "cranelift-module",
++ "log",
++ "object 0.40.0",
++ "target-lexicon",
++]
++
++[[package]]
++name = "cranelift-srcgen"
++version = "0.138.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "315f24e933b8b99fc75f1955f2a4ec958408b5e92d8df596d199790ca69c5404"
++
+ [[package]]
+ name = "crc32fast"
+ version = "1.5.6"
+@@ -1248,7 +1463,7 @@ version = "0.3.1"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "1e0e367e4e7da84520dedcac1901e4da967309406d1e51017ae1abfb97adbd38"
+ dependencies = [
+- "bitflags",
++ "bitflags 2.13.2",
+  "block2",
+  "libc",
+  "objc2",
+@@ -1608,6 +1823,18 @@ dependencies = [
+  "rand_core 0.10.1",
+ ]
+ 
++[[package]]
++name = "gimli"
++version = "0.33.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "0bf7f043f89559805f8c7cacc432749b2fa0d0a0a9ee46ce47164ed5ba7f126c"
++dependencies = [
++ "fnv",
++ "hashbrown 0.16.1",
++ "indexmap",
++ "stable_deref_trait",
++]
++
+ [[package]]
+ name = "gimli"
+ version = "0.34.0"
+@@ -1615,7 +1842,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "1033caf0b349c518623b5396bfb2cf0bddf44f0306d543a250e5743297aafd10"
+ dependencies = [
+  "fnv",
+- "hashbrown",
++ "hashbrown 0.17.2",
+  "indexmap",
+  "stable_deref_trait",
+ ]
+@@ -1626,7 +1853,7 @@ version = "0.20.4"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "7b88256088d75a56f8ecfa070513a775dd9107f6530ef14919dac831af9cfe2b"
+ dependencies = [
+- "bitflags",
++ "bitflags 2.13.2",
+  "libc",
+  "libgit2-sys",
+  "log",
+@@ -1663,6 +1890,21 @@ dependencies = [
+  "serde",
+ ]
+ 
++[[package]]
++name = "hashbrown"
++version = "0.15.5"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "9229cfe53dfd69f0609a49f65461bd93001ea1ef889cd5529dd176593f5338a1"
++dependencies = [
++ "foldhash 0.1.5",
++]
++
++[[package]]
++name = "hashbrown"
++version = "0.16.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "841d1cc9bed7f9236f321df977030373f4a4163ae1a7dbfe1a51a2c1a51d9100"
++
+ [[package]]
+ name = "hashbrown"
+ version = "0.17.2"
+@@ -1926,7 +2168,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "cc4e190f5d26ca7051642629da2c52fc03bde85a03197c99408dcd291734c855"
+ dependencies = [
+  "equivalent",
+- "hashbrown",
++ "hashbrown 0.17.2",
+  "serde",
+  "serde_core",
+ ]
+@@ -2454,6 +2696,21 @@ dependencies = [
+  "pkg-config",
+ ]
+ 
++[[package]]
++name = "mach2"
++version = "0.4.3"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "d640282b302c0bb0a2a8e0233ead9035e3bed871f0b7e81fe4a1ec829765db44"
++dependencies = [
++ "libc",
++]
++
++[[package]]
++name = "mach2"
++version = "0.6.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "dae608c151f68243f2b000364e1f7b186d9c29845f7d2d85bd31b9ad77ad552b"
++
+ [[package]]
+ name = "markup5ever"
+ version = "0.39.0"
+@@ -2491,7 +2748,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "6ebd1ebda747ae161a4a377bf93f87e18d46faad2331cc0c7d25b84b1d445f49"
+ dependencies = [
+  "log",
+- "memmap2",
++ "memmap2 0.2.3",
+  "parking_lot",
+  "perf-event-open-sys",
+  "rustc-hash 1.1.0",
+@@ -2513,6 +2770,15 @@ dependencies = [
+  "libc",
+ ]
+ 
++[[package]]
++name = "memmap2"
++version = "0.9.12"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "6b0ca1155a9ecc25aa12e8313a119f32edf0255fea2f44839c4ac0a12b2ac157"
++dependencies = [
++ "libc",
++]
++
+ [[package]]
+ name = "minifier"
+ version = "0.5.0"
+@@ -2561,7 +2827,7 @@ name = "miri"
+ version = "0.1.0"
+ dependencies = [
+  "aes",
+- "bitflags",
++ "bitflags 2.13.2",
+  "capstone",
+  "colored",
+  "directories",
+@@ -2624,7 +2890,7 @@ version = "0.31.4"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "2bc81ce8148d3b4f3274da811f11cdd824ae661ee4ef732cdb229825cf5be7f7"
+ dependencies = [
+- "bitflags",
++ "bitflags 2.13.2",
+  "cfg-if",
+  "cfg_aliases",
+  "libc",
+@@ -2636,7 +2902,7 @@ version = "0.32.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "77730ed34f01f4990cb2ea67fec715ecebc6fab9a6396cf83c5529b13f581bdc"
+ dependencies = [
+- "bitflags",
++ "bitflags 2.13.2",
+  "cfg-if",
+  "cfg_aliases",
+  "libc",
+@@ -2767,7 +3033,7 @@ version = "0.3.2"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "2a180dd8642fa45cdb7dd721cd4c11b1cadd4929ce112ebd8b9f5803cc79d536"
+ dependencies = [
+- "bitflags",
++ "bitflags 2.13.2",
+ ]
+ 
+ [[package]]
+@@ -2794,7 +3060,7 @@ checksum = "2e5a6c098c7a3b6547378093f5cc30bc54fd361ce711e05293a5cc589562739b"
+ dependencies = [
+  "crc32fast",
+  "flate2",
+- "hashbrown",
++ "hashbrown 0.17.2",
+  "indexmap",
+  "memchr",
+  "ruzstd",
+@@ -2807,6 +3073,9 @@ version = "0.40.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "dd229a0361b9d0d4396176e02d65897f487eebeab7caa6d443855ee152ca0b9c"
+ dependencies = [
++ "crc32fast",
++ "hashbrown 0.17.2",
++ "indexmap",
+  "memchr",
+ ]
+ 
+@@ -3203,7 +3472,7 @@ version = "0.11.3"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "679341d22c78c6c649893cbd6c3278dcbe9fc4faa62fea3a9296ae2b50c14625"
+ dependencies = [
+- "bitflags",
++ "bitflags 2.13.2",
+  "memchr",
+  "pulldown-cmark-escape",
+  "unicase",
+@@ -3215,6 +3484,28 @@ version = "0.11.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "007d8adb5ddab6f8e3f491ac63566a7d5002cc7ed73901f72057943fa71ae1ae"
+ 
++[[package]]
++name = "pulley-interpreter"
++version = "51.0.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "c3a1d8047611b10c383d1b0011ce2088fc520f3d1875c6d8687d41da6146ab26"
++dependencies = [
++ "cranelift-bitset",
++ "log",
++ "pulley-macros",
++]
++
++[[package]]
++name = "pulley-macros"
++version = "51.0.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "7daf07875138903e599374224a5114653b908dbd5f1fc5471511f4876ef73218"
++dependencies = [
++ "proc-macro2",
++ "quote",
++ "syn 3.0.10",
++]
++
+ [[package]]
+ name = "punycode"
+ version = "0.4.1"
+@@ -3357,7 +3648,7 @@ version = "0.5.18"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "ed2bf2547551a7053d6fdfafda3f938979645c44812fbfcda098faae3f1a362d"
+ dependencies = [
+- "bitflags",
++ "bitflags 2.13.2",
+ ]
+ 
+ [[package]]
+@@ -3390,6 +3681,20 @@ dependencies = [
+  "syn 3.0.10",
+ ]
+ 
++[[package]]
++name = "regalloc2"
++version = "0.15.4"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "f96f9aafc8017a29aac9910047746450f7379d9e9bb9c7dae1cf6ff925aac4e0"
++dependencies = [
++ "allocator-api2",
++ "bumpalo",
++ "hashbrown 0.17.2",
++ "log",
++ "rustc-hash 2.1.4",
++ "smallvec",
++]
++
+ [[package]]
+ name = "regex"
+ version = "1.13.2"
+@@ -3431,6 +3736,18 @@ version = "0.8.12"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
+ 
++[[package]]
++name = "region"
++version = "3.0.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "e6b6ebd13bc009aef9cd476c1310d49ac354d36e240cf1bd753290f3dc7199a7"
++dependencies = [
++ "bitflags 1.3.2",
++ "libc",
++ "mach2 0.4.3",
++ "windows-sys 0.52.0",
++]
++
+ [[package]]
+ name = "remote-test-client"
+ version = "0.1.0"
+@@ -3466,7 +3783,7 @@ checksum = "d9776093b7ca170454ab1406954f7b7d97a57c51dc6c0642957fb2ef25c2d399"
+ dependencies = [
+  "bytecheck",
+  "bytes",
+- "hashbrown",
++ "hashbrown 0.17.2",
+  "indexmap",
+  "munge",
+  "ptr_meta",
+@@ -3494,7 +3811,7 @@ version = "0.0.0"
+ dependencies = [
+  "bstr",
+  "build_helper",
+- "gimli",
++ "gimli 0.34.0",
+  "libc",
+  "object 0.39.1",
+  "regex",
+@@ -3580,7 +3897,7 @@ version = "1.0.1"
+ name = "rustc_abi"
+ version = "0.0.0"
+ dependencies = [
+- "bitflags",
++ "bitflags 2.13.2",
+  "rand 0.9.5",
+  "rand_xoshiro",
+  "rustc_data_structures",
+@@ -3600,7 +3917,7 @@ version = "0.2.3+llvm-462a31f5a5ab"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "486c2179b4796f65bfe2ee33679acf0927ac83ecf583ad6c91c3b4570911b9ad"
+ dependencies = [
+- "bitflags",
++ "bitflags 2.13.2",
+  "smallvec",
+ ]
+ 
+@@ -3615,7 +3932,7 @@ dependencies = [
+ name = "rustc_ast"
+ version = "0.0.0"
+ dependencies = [
+- "bitflags",
++ "bitflags 2.13.2",
+  "memchr",
+  "rustc-literal-escaper",
+  "rustc_ast_ir",
+@@ -3643,7 +3960,7 @@ dependencies = [
+ name = "rustc_ast_lowering"
+ version = "0.0.0"
+ dependencies = [
+- "bitflags",
++ "bitflags 2.13.2",
+  "rustc_abi",
+  "rustc_ast",
+  "rustc_attr_ir",
+@@ -3789,12 +4106,48 @@ dependencies = [
+  "tracing",
+ ]
+ 
++[[package]]
++name = "rustc_codegen_cranelift"
++version = "0.1.0"
++dependencies = [
++ "clif-to-wasm",
++ "cranelift-codegen",
++ "cranelift-frontend",
++ "cranelift-jit",
++ "cranelift-module",
++ "cranelift-native",
++ "cranelift-object",
++ "gimli 0.33.0",
++ "indexmap",
++ "libloading",
++ "object 0.40.0",
++ "rustc_abi",
++ "rustc_ast",
++ "rustc_attr_ir",
++ "rustc_codegen_ssa",
++ "rustc_const_eval",
++ "rustc_data_structures",
++ "rustc_errors",
++ "rustc_hir",
++ "rustc_index",
++ "rustc_log",
++ "rustc_middle",
++ "rustc_session",
++ "rustc_span",
++ "rustc_structures",
++ "rustc_symbol_mangling",
++ "rustc_target",
++ "smallvec",
++ "target-lexicon",
++ "wasmtime-internal-jit-debug",
++]
++
+ [[package]]
+ name = "rustc_codegen_llvm"
+ version = "0.0.0"
+ dependencies = [
+- "bitflags",
+- "gimli",
++ "bitflags 2.13.2",
++ "gimli 0.34.0",
+  "itertools",
+  "libc",
+  "libloading",
+@@ -3833,7 +4186,7 @@ name = "rustc_codegen_ssa"
+ version = "0.0.0"
+ dependencies = [
+  "ar_archive_writer",
+- "bitflags",
++ "bitflags 2.13.2",
+  "bstr",
+  "find-msvc-tools",
+  "itertools",
+@@ -3905,7 +4258,7 @@ dependencies = [
+ name = "rustc_crate_store"
+ version = "0.0.0"
+ dependencies = [
+- "bitflags",
++ "bitflags 2.13.2",
+  "rustc_abi",
+  "rustc_attr_ir",
+  "rustc_data_structures",
+@@ -3921,16 +4274,16 @@ name = "rustc_data_structures"
+ version = "0.0.0"
+ dependencies = [
+  "arrayvec",
+- "bitflags",
++ "bitflags 2.13.2",
+  "either",
+  "elsa",
+  "ena",
+- "hashbrown",
++ "hashbrown 0.17.2",
+  "indexmap",
+  "jobserver",
+  "libc",
+  "measureme",
+- "memmap2",
++ "memmap2 0.2.3",
+  "parking_lot",
+  "portable-atomic",
+  "rustc-hash 2.1.4",
+@@ -4112,7 +4465,7 @@ dependencies = [
+ name = "rustc_hir"
+ version = "0.0.0"
+ dependencies = [
+- "bitflags",
++ "bitflags 2.13.2",
+  "rustc_abi",
+  "rustc_arena",
+  "rustc_ast",
+@@ -4280,6 +4633,7 @@ dependencies = [
+  "rustc_attr_parsing",
+  "rustc_borrowck",
+  "rustc_builtin_macros",
++ "rustc_codegen_cranelift",
+  "rustc_codegen_llvm",
+  "rustc_codegen_ssa",
+  "rustc_const_eval",
+@@ -4333,7 +4687,7 @@ dependencies = [
+ name = "rustc_lint"
+ version = "0.0.0"
+ dependencies = [
+- "bitflags",
++ "bitflags 2.13.2",
+  "rustc_abi",
+  "rustc_apfloat",
+  "rustc_ast",
+@@ -4413,7 +4767,7 @@ dependencies = [
+ name = "rustc_metadata"
+ version = "0.0.0"
+ dependencies = [
+- "bitflags",
++ "bitflags 2.13.2",
+  "libc",
+  "libloading",
+  "odht",
+@@ -4443,13 +4797,14 @@ dependencies = [
+  "tempfile",
+  "tracing",
+  "twox-hash 2.1.5",
++ "wasmi",
+ ]
+ 
+ [[package]]
+ name = "rustc_middle"
+ version = "0.0.0"
+ dependencies = [
+- "bitflags",
++ "bitflags 2.13.2",
+  "either",
+  "gsgdt",
+  "parking_lot",
+@@ -4597,7 +4952,7 @@ dependencies = [
+ name = "rustc_parse"
+ version = "0.0.0"
+ dependencies = [
+- "bitflags",
++ "bitflags 2.13.2",
+  "rustc-literal-escaper",
+  "rustc_ast",
+  "rustc_ast_pretty",
+@@ -4780,7 +5135,7 @@ dependencies = [
+ name = "rustc_sanitizers"
+ version = "0.0.0"
+ dependencies = [
+- "bitflags",
++ "bitflags 2.13.2",
+  "libc",
+  "rustc_abi",
+  "rustc_attr_ir",
+@@ -4834,7 +5189,7 @@ dependencies = [
+ name = "rustc_span"
+ version = "0.0.0"
+ dependencies = [
+- "bitflags",
++ "bitflags 2.13.2",
+  "blake3",
+  "indexmap",
+  "itoa",
+@@ -4857,7 +5212,7 @@ dependencies = [
+ name = "rustc_structures"
+ version = "0.0.0"
+ dependencies = [
+- "bitflags",
++ "bitflags 2.13.2",
+  "rustc_data_structures",
+  "rustc_error_messages",
+  "rustc_macros",
+@@ -4890,7 +5245,7 @@ name = "rustc_target"
+ version = "0.0.0"
+ dependencies = [
+  "arrayvec",
+- "bitflags",
++ "bitflags 2.13.2",
+  "object 0.39.1",
+  "rustc_abi",
+  "rustc_data_structures",
+@@ -5013,7 +5368,7 @@ name = "rustc_type_ir"
+ version = "0.0.0"
+ dependencies = [
+  "arrayvec",
+- "bitflags",
++ "bitflags 2.13.2",
+  "derive-where",
+  "either",
+  "ena",
+@@ -5195,7 +5550,7 @@ version = "1.1.6"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "e5e76742e5294153d4dde1207dbec5bdd81eef6fabdc0d2118babadabfd858aa"
+ dependencies = [
+- "bitflags",
++ "bitflags 2.13.2",
+  "errno",
+  "libc",
+  "linux-raw-sys",
+@@ -5484,6 +5839,12 @@ dependencies = [
+  "color-eyre",
+ ]
+ 
++[[package]]
++name = "spin"
++version = "0.9.9"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "3763264f6b73151db08c50ff20d7d8a0b8796e021cdea7ceedad07b80155fa0e"
++
+ [[package]]
+ name = "stable_deref_trait"
+ version = "1.2.1"
+@@ -5509,6 +5870,16 @@ version = "1.1.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f"
+ 
++[[package]]
++name = "string-interner"
++version = "0.19.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "23de088478b31c349c9ba67816fa55d9355232d63c3afea8bf513e31f0f1d2c0"
++dependencies = [
++ "hashbrown 0.15.5",
++ "serde",
++]
++
+ [[package]]
+ name = "string_cache"
+ version = "0.9.0"
+@@ -5623,6 +5994,12 @@ dependencies = [
+  "xattr",
+ ]
+ 
++[[package]]
++name = "target-lexicon"
++version = "0.13.6"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "8c447be3a2abfa84b2d91680c56600bd6b2873866de27b36ec911be705e291da"
++
+ [[package]]
+ name = "tempfile"
+ version = "3.27.0"
+@@ -5742,8 +6119,8 @@ version = "0.11.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "b5938a79ecf9cb8198d525ddb37cd8841f66ab98073f6a123af7ed7cdcbb73ae"
+ dependencies = [
+- "gimli",
+- "hashbrown",
++ "gimli 0.34.0",
++ "hashbrown 0.17.2",
+  "itertools",
+  "object 0.39.1",
+  "tracing",
+@@ -6408,6 +6785,15 @@ dependencies = [
+  "wasmparser 0.261.0",
+ ]
+ 
++[[package]]
++name = "wasm-encoder"
++version = "0.263.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "0b883a26aea02eaabe2d2c3fba7eb039ef5cdcb5d5201ae5551e73d5e251a81f"
++dependencies = [
++ "leb128fmt",
++]
++
+ [[package]]
+ name = "wasm-encoder"
+ version = "0.264.0"
+@@ -6430,13 +6816,64 @@ dependencies = [
+  "wasmparser 0.261.0",
+ ]
+ 
++[[package]]
++name = "wasmi"
++version = "1.1.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "2300d0f78cba12f14e29e8dd157ea64050c0a688179aefdb2050105805594a0c"
++dependencies = [
++ "spin",
++ "wasmi_collections",
++ "wasmi_core",
++ "wasmi_ir",
++ "wasmparser 0.239.0",
++ "wat",
++]
++
++[[package]]
++name = "wasmi_collections"
++version = "1.1.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "f8a8c42a2a76148d43097b1d7cc2a5bf33d5c23bd4dd69015fc887e311767884"
++dependencies = [
++ "string-interner",
++]
++
++[[package]]
++name = "wasmi_core"
++version = "1.1.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "9013136083d988725953390bf668b64b7a218fabf26f8b913bbc59546b97ee27"
++dependencies = [
++ "libm",
++]
++
++[[package]]
++name = "wasmi_ir"
++version = "1.1.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "ba1fa003f79156f406d62ef0e1464dc03e11ace37170e9fa7524299a75ad8f68"
++dependencies = [
++ "wasmi_core",
++]
++
++[[package]]
++name = "wasmparser"
++version = "0.239.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "8c9d90bb93e764f6beabf1d02028c70a2156a6583e63ac4218dd07ef733368b0"
++dependencies = [
++ "bitflags 2.13.2",
++ "indexmap",
++]
++
+ [[package]]
+ name = "wasmparser"
+ version = "0.247.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "8e6fb4c2bee46c5ea4d40f8cdb5c131725cd976718ec56f1c8e82fbde5fa2a80"
+ dependencies = [
+- "bitflags",
++ "bitflags 2.13.2",
+  "indexmap",
+  "semver",
+ ]
+@@ -6447,7 +6884,7 @@ version = "0.260.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "4c94519d78304dc4a4bb5925eda6ff153bf06167467cff9233dc9593bae28fdd"
+ dependencies = [
+- "bitflags",
++ "bitflags 2.13.2",
+  "indexmap",
+  "semver",
+ ]
+@@ -6458,8 +6895,8 @@ version = "0.261.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "4f20f20e44f7e8aeb6744823ea9d869ede51e51be4fdaedede2852282e54d2d8"
+ dependencies = [
+- "bitflags",
+- "hashbrown",
++ "bitflags 2.13.2",
++ "hashbrown 0.17.2",
+  "indexmap",
+  "semver",
+  "serde",
+@@ -6471,11 +6908,53 @@ version = "0.264.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "fef67d509e777f18cd3854c71b8ed194dec928860e306f620077d9b7c9b32224"
+ dependencies = [
+- "bitflags",
++ "bitflags 2.13.2",
+  "indexmap",
+  "semver",
+ ]
+ 
++[[package]]
++name = "wasmtime-internal-core"
++version = "51.0.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "a418801221f7debb689ec0a4cb5f4375745f974a62e804a64c4eb7e3ab7bd7b1"
++dependencies = [
++ "hashbrown 0.17.2",
++ "libm",
++]
++
++[[package]]
++name = "wasmtime-internal-jit-debug"
++version = "51.0.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "87ec0a8c7a4121d880defef126b091f90c1457ad8c2a6b6c02c3a7171ee4740f"
++dependencies = [
++ "cc",
++ "wasmtime-internal-versioned-export-macros",
++]
++
++[[package]]
++name = "wasmtime-internal-jit-icache-coherence"
++version = "51.0.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "7609c548a9c36113f7078b1f18854cb1ea36b013c7ac30db16f4c6d0b61c4150"
++dependencies = [
++ "libc",
++ "wasmtime-internal-core",
++ "windows-sys 0.61.2",
++]
++
++[[package]]
++name = "wasmtime-internal-versioned-export-macros"
++version = "51.0.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "a55a46c66f6d1f4b5c2374d9ea7aef137b8131ab30b934ec1fd0ce3be67a4abe"
++dependencies = [
++ "proc-macro2",
++ "quote",
++ "syn 3.0.10",
++]
++
+ [[package]]
+ name = "wast"
+ version = "264.0.0"
+@@ -6740,6 +7219,15 @@ dependencies = [
+  "windows-link 0.2.1",
+ ]
+ 
++[[package]]
++name = "windows-sys"
++version = "0.52.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "282be5f36a8ce781fad8c8ae18fa3f9beff57ec1b52cb3de0789201425d9a33d"
++dependencies = [
++ "windows-targets",
++]
++
+ [[package]]
+ name = "windows-sys"
+ version = "0.61.2"
+@@ -6758,6 +7246,22 @@ dependencies = [
+  "windows-link 0.101.0",
+ ]
+ 
++[[package]]
++name = "windows-targets"
++version = "0.52.6"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "9b724f72796e036ab90c1021d4780d4d3d648aca59e491e6b98e725b84e99973"
++dependencies = [
++ "windows_aarch64_gnullvm",
++ "windows_aarch64_msvc",
++ "windows_i686_gnu",
++ "windows_i686_gnullvm",
++ "windows_i686_msvc",
++ "windows_x86_64_gnu",
++ "windows_x86_64_gnullvm",
++ "windows_x86_64_msvc",
++]
++
+ [[package]]
+ name = "windows-threading"
+ version = "0.1.0"
+@@ -6776,6 +7280,54 @@ dependencies = [
+  "windows-link 0.2.1",
+ ]
+ 
++[[package]]
++name = "windows_aarch64_gnullvm"
++version = "0.52.6"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "32a4622180e7a0ec044bb555404c800bc9fd9ec262ec147edd5989ccd0c02cd3"
++
++[[package]]
++name = "windows_aarch64_msvc"
++version = "0.52.6"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "09ec2a7bb152e2252b53fa7803150007879548bc709c039df7627cabbd05d469"
++
++[[package]]
++name = "windows_i686_gnu"
++version = "0.52.6"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "8e9b5ad5ab802e97eb8e295ac6720e509ee4c243f69d781394014ebfe8bbfa0b"
++
++[[package]]
++name = "windows_i686_gnullvm"
++version = "0.52.6"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "0eee52d38c090b3caa76c563b86c3a4bd71ef1a819287c19d586d7334ae8ed66"
++
++[[package]]
++name = "windows_i686_msvc"
++version = "0.52.6"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "240948bc05c5e7c6dabba28bf89d89ffce3e303022809e73deaefe4f6ec56c66"
++
++[[package]]
++name = "windows_x86_64_gnu"
++version = "0.52.6"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "147a5c80aabfbf0c7d901cb5895d1de30ef2907eb21fbbab29ca94c5b08b1a78"
++
++[[package]]
++name = "windows_x86_64_gnullvm"
++version = "0.52.6"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "24d5b23dc417412679681396f2b49f3de8c1473deb516bd34410872eff51ed0d"
++
++[[package]]
++name = "windows_x86_64_msvc"
++version = "0.52.6"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "589f6da84c646204747d1270a2a5661ea66ed1cced2631d546fdfb155959f9ec"
++
+ [[package]]
+ name = "winnow"
+ version = "0.7.15"
+@@ -6806,7 +7358,7 @@ version = "0.39.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "6f42320e61fe2cfd34354ecb597f86f413484a798ba44a8ca1165c58d42da6c1"
+ dependencies = [
+- "bitflags",
++ "bitflags 2.13.2",
+ ]
+ 
+ [[package]]
+@@ -6816,7 +7368,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "2818766842bd2321074c348fb5c15d8fdb105a9eb78374e6d77c7d4127e1f2f9"
+ dependencies = [
+  "anyhow",
+- "bitflags",
++ "bitflags 2.13.2",
+  "indexmap",
+  "log",
+  "serde",
+@@ -6835,7 +7387,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "962e43c4db2da607b50839a531e5b63473268b40efdf8028d5c54b572ca4f6f6"
+ dependencies = [
+  "anyhow",
+- "hashbrown",
++ "hashbrown 0.17.2",
+  "id-arena",
+  "indexmap",
+  "log",
+diff --git a/Cargo.toml b/Cargo.toml
+index e65da085f..a375cad55 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -53,7 +53,6 @@ members = [
+ 
+ exclude = [
+   "build",
+-  "compiler/rustc_codegen_cranelift",
+   "compiler/rustc_codegen_gcc",
+   "src/bootstrap",
+   "tests/rustdoc-gui",
+diff --git a/compiler/rustc/Cargo.toml b/compiler/rustc/Cargo.toml
+index 19a9a7913..4b43c88cb 100644
+--- a/compiler/rustc/Cargo.toml
++++ b/compiler/rustc/Cargo.toml
+@@ -35,6 +35,7 @@ features = ['override_allocator_on_supported_platforms']
+ [features]
+ # tidy-alphabetical-start
+ check_only = ['rustc_driver_impl/check_only']
++cranelift = ['rustc_driver_impl/cranelift']
+ jemalloc = ['dep:tikv-jemalloc-sys', 'rustc_driver_impl/jemalloc']
+ llvm = ['rustc_driver_impl/llvm']
+ llvm_offload = ['rustc_driver_impl/llvm_offload']
+diff --git a/compiler/rustc_builtin_macros/src/lib.rs b/compiler/rustc_builtin_macros/src/lib.rs
+index 554a4579c..13bf85c41 100644
+--- a/compiler/rustc_builtin_macros/src/lib.rs
++++ b/compiler/rustc_builtin_macros/src/lib.rs
+@@ -15,6 +15,7 @@
+ 
+ use std::sync::Arc;
+ 
++use rustc_data_structures::sync::IntoDynSyncSend;
+ use rustc_expand::base::{MacroExpanderFn, ResolverExpand, SyntaxExtensionKind};
+ use rustc_expand::proc_macro::BangProcMacro;
+ use rustc_span::sym;
+@@ -144,8 +145,12 @@ pub fn register_builtin_macros(resolver: &mut dyn ResolverExpand) {
+         From: from::expand_derive_from,
+     }
+ 
+-    let client = rustc_proc_macro::bridge::client::Client::expand1(rustc_proc_macro::quote);
+-    register(sym::quote, SyntaxExtensionKind::Bang(Arc::new(BangProcMacro { client })));
++    let client = rustc_proc_macro::bridge::client::Client::expand1(rustc_proc_macro::quote)
++        .into_dyn_client();
++    register(
++        sym::quote,
++        SyntaxExtensionKind::Bang(Arc::new(BangProcMacro { client: IntoDynSyncSend(client) })),
++    );
+     let requires = SyntaxExtensionKind::Attr(Arc::new(contracts::ExpandRequires));
+     register(sym::contracts_requires, requires);
+     let ensures = SyntaxExtensionKind::Attr(Arc::new(contracts::ExpandEnsures));
+diff --git a/compiler/rustc_codegen_cranelift/Cargo.toml b/compiler/rustc_codegen_cranelift/Cargo.toml
+index b55bb9c17..6b13bf11f 100644
+--- a/compiler/rustc_codegen_cranelift/Cargo.toml
++++ b/compiler/rustc_codegen_cranelift/Cargo.toml
+@@ -4,11 +4,13 @@ version = "0.1.0"
+ edition = "2024"
+ 
+ [lib]
+-crate-type = ["dylib"]
++# Also a `lib`, so that a rustc that cannot load backend dylibs (on wasm)
++# links it in statically.
++crate-type = ["lib", "dylib"]
+ 
+ [dependencies]
+ # These have to be in sync with each other
+-cranelift-codegen = { version = "0.138.0", default-features = false, features = ["std", "timing", "unwind", "all-native-arch"] }
++cranelift-codegen = { version = "0.138.0", default-features = false, features = ["std", "timing", "unwind"] }
+ cranelift-frontend = { version = "0.138.0" }
+ cranelift-module = { version = "0.138.0" }
+ cranelift-native = { version = "0.138.0" }
+@@ -22,6 +24,25 @@ object = { version = "0.40.0", default-features = false, features = ["std", "rea
+ indexmap = "2.0.0"
+ libloading = { version = "0.9.0", optional = true }
+ smallvec = "1.8.1"
++clif-to-wasm = { version = "0.4.0", features = ["module"] }
++
++# As a member of the rustc workspace, use the compiler crates directly.
++rustc_abi = { path = "../rustc_abi" }
++rustc_ast = { path = "../rustc_ast" }
++rustc_attr_ir = { path = "../rustc_attr_ir" }
++rustc_codegen_ssa = { path = "../rustc_codegen_ssa" }
++rustc_const_eval = { path = "../rustc_const_eval" }
++rustc_data_structures = { path = "../rustc_data_structures" }
++rustc_errors = { path = "../rustc_errors" }
++rustc_hir = { path = "../rustc_hir" }
++rustc_index = { path = "../rustc_index" }
++rustc_log = { path = "../rustc_log" }
++rustc_middle = { path = "../rustc_middle" }
++rustc_session = { path = "../rustc_session" }
++rustc_span = { path = "../rustc_span" }
++rustc_structures = { path = "../rustc_structures", optional = true }
++rustc_symbol_mangling = { path = "../rustc_symbol_mangling" }
++rustc_target = { path = "../rustc_target" }
+ 
+ # Uncomment to use an unreleased version of cranelift
+ #[patch.crates-io]
+@@ -44,10 +65,15 @@ smallvec = "1.8.1"
+ 
+ #gimli = { path = "../" }
+ 
++# A compiler running on wasm only targets wasm, through clif-to-wasm,
++# and needs none of Cranelift's native backends.
++[target.'cfg(not(target_family = "wasm"))'.dependencies]
++cranelift-codegen = { version = "0.138.0", default-features = false, features = ["all-native-arch"] }
++
+ [features]
+ # Enable features not ready to be enabled when compiling as part of rustc
+ unstable-features = ["jit", "inline_asm_sym"]
+-jit = ["dep:cranelift-jit", "dep:libloading", "dep:wasmtime-internal-jit-debug"]
++jit = ["dep:cranelift-jit", "dep:libloading", "dep:wasmtime-internal-jit-debug", "dep:rustc_structures"]
+ inline_asm_sym = []
+ unwinding = [] # Not yet included in unstable-features for performance reasons
+ 
+diff --git a/compiler/rustc_codegen_cranelift/src/base.rs b/compiler/rustc_codegen_cranelift/src/base.rs
+index 5c4daef9d..a901d07e2 100644
+--- a/compiler/rustc_codegen_cranelift/src/base.rs
++++ b/compiler/rustc_codegen_cranelift/src/base.rs
+@@ -239,7 +239,7 @@ pub(crate) fn compile_fn(
+             &clif_comments,
+         );
+ 
+-        if let Some(disasm) = &context.compiled_code().unwrap().vcode {
++        if let Some(disasm) = context.compiled_code().and_then(|c| c.vcode.as_ref()) {
+             crate::pretty_clif::write_ir_file(
+                 output_filenames,
+                 &format!("{}.vcode", codegened_func.symbol_name),
+diff --git a/compiler/rustc_codegen_cranelift/src/config.rs b/compiler/rustc_codegen_cranelift/src/config.rs
+index 31bc03744..39e7a126f 100644
+--- a/compiler/rustc_codegen_cranelift/src/config.rs
++++ b/compiler/rustc_codegen_cranelift/src/config.rs
+@@ -34,6 +34,8 @@ pub fn from_opts(opts: &[String]) -> Result<Self, String> {
+             }
+             match &**opt {
+                 "jit-mode" => config.jit_mode = true,
++                // Read where wasm objects are made: see `wasm::stack_limit`.
++                "wasm-stack-limit" => {}
+                 _ => return Err(format!("Unknown option `{}`", opt)),
+             }
+         }
+diff --git a/compiler/rustc_codegen_cranelift/src/driver/aot.rs b/compiler/rustc_codegen_cranelift/src/driver/aot.rs
+index 4bdcc561d..03b24a353 100644
+--- a/compiler/rustc_codegen_cranelift/src/driver/aot.rs
++++ b/compiler/rustc_codegen_cranelift/src/driver/aot.rs
+@@ -32,11 +32,99 @@
+ use crate::global_asm::{GlobalAsmConfig, GlobalAsmContext};
+ use crate::prelude::*;
+ use crate::unwind_module::UnwindModule;
++use cranelift_module::DataId;
++
++/// The object file a codegen unit is compiled into: a native one through
++/// `cranelift-object`, or a wasm one through `clif-to-wasm`.
++pub(crate) enum AotObject {
++    Native(UnwindModule<ObjectModule>),
++    Wasm(clif_to_wasm::object_module::WasmObjectModule),
++}
++
++macro_rules! with_module {
++    ($self:expr, $m:ident => $e:expr) => {
++        match $self {
++            AotObject::Native($m) => $e,
++            AotObject::Wasm($m) => $e,
++        }
++    };
++}
++
++impl Module for AotObject {
++    fn isa(&self) -> &dyn cranelift_codegen::isa::TargetIsa {
++        with_module!(self, m => m.isa())
++    }
++
++    fn declarations(&self) -> &cranelift_module::ModuleDeclarations {
++        with_module!(self, m => m.declarations())
++    }
++
++    fn declare_function(
++        &mut self,
++        name: &str,
++        linkage: Linkage,
++        signature: &Signature,
++    ) -> cranelift_module::ModuleResult<FuncId> {
++        with_module!(self, m => m.declare_function(name, linkage, signature))
++    }
++
++    fn declare_anonymous_function(
++        &mut self,
++        signature: &Signature,
++    ) -> cranelift_module::ModuleResult<FuncId> {
++        with_module!(self, m => m.declare_anonymous_function(signature))
++    }
++
++    fn declare_data(
++        &mut self,
++        name: &str,
++        linkage: Linkage,
++        writable: bool,
++        tls: bool,
++    ) -> cranelift_module::ModuleResult<DataId> {
++        with_module!(self, m => m.declare_data(name, linkage, writable, tls))
++    }
++
++    fn declare_anonymous_data(
++        &mut self,
++        writable: bool,
++        tls: bool,
++    ) -> cranelift_module::ModuleResult<DataId> {
++        with_module!(self, m => m.declare_anonymous_data(writable, tls))
++    }
++
++    fn define_function_with_control_plane(
++        &mut self,
++        func: FuncId,
++        ctx: &mut Context,
++        ctrl_plane: &mut cranelift_codegen::control::ControlPlane,
++    ) -> cranelift_module::ModuleResult<()> {
++        with_module!(self, m => m.define_function_with_control_plane(func, ctx, ctrl_plane))
++    }
++
++    fn define_function_bytes(
++        &mut self,
++        func_id: FuncId,
++        alignment: u64,
++        bytes: &[u8],
++        relocs: &[cranelift_module::ModuleReloc],
++    ) -> cranelift_module::ModuleResult<()> {
++        with_module!(self, m => m.define_function_bytes(func_id, alignment, bytes, relocs))
++    }
++
++    fn define_data(
++        &mut self,
++        data_id: DataId,
++        data: &cranelift_module::DataDescription,
++    ) -> cranelift_module::ModuleResult<()> {
++        with_module!(self, m => m.define_data(data_id, data))
++    }
++}
+ 
+ pub(crate) struct AotModule {
+     producer: String,
+     global_asm_config: GlobalAsmConfig,
+-    module: UnwindModule<ObjectModule>,
++    module: AotObject,
+     debug_context: Option<DebugContext>,
+     codegened_functions: Vec<CodegenedFunction>,
+     global_asm: String,
+@@ -45,6 +133,18 @@ pub(crate) struct AotModule {
+ fn make_module(tcx: TyCtxt<'_>, cgu_name: &str) -> AotModule {
+     let isa = crate::build_isa(tcx.sess, false);
+ 
++    if crate::wasm::is_wasm(tcx.sess) {
++        return AotModule {
++            producer: crate::debuginfo::producer(tcx.sess),
++            global_asm_config: GlobalAsmConfig::new(tcx.sess),
++            module: AotObject::Wasm(crate::wasm::make_module(tcx, isa)),
++            // No DWARF for wasm yet.
++            debug_context: None,
++            codegened_functions: vec![],
++            global_asm: String::new(),
++        };
++    }
++
+     let mut builder = ObjectBuilder::new(
+         isa,
+         cgu_name.to_owned() + ".o",
+@@ -63,12 +163,12 @@ fn make_module(tcx: TyCtxt<'_>, cgu_name: &str) -> AotModule {
+         tcx.sess.opts.unstable_opts.function_sections.unwrap_or(default_function_sections),
+     );
+ 
+-    let module = UnwindModule::new(
++    let module = AotObject::Native(UnwindModule::new(
+         ObjectModule::new(builder),
+         &rustc_symbol_mangling::eh_personality_symbol(tcx),
+         true,
+         false,
+-    );
++    ));
+ 
+     let producer = crate::debuginfo::producer(tcx.sess);
+     let global_asm_config = GlobalAsmConfig::new(tcx.sess);
+@@ -89,13 +189,40 @@ fn make_module(tcx: TyCtxt<'_>, cgu_name: &str) -> AotModule {
+ fn emit_module(
+     output_filenames: &OutputFilenames,
+     prof: &SelfProfilerRef,
+-    module: UnwindModule<ObjectModule>,
++    module: AotObject,
+     debug: Option<DebugContext>,
+     kind: ModuleKind,
+     name: String,
+     global_asm_object: Option<PathBuf>,
+     producer_str: &str,
+ ) -> Result<CompiledModule, String> {
++    let module = match module {
++        AotObject::Native(module) => module,
++        AotObject::Wasm(module) => {
++            let tmp_file = output_filenames.temp_path_for_cgu(OutputType::Object, &name);
++            let bytes = module.finish();
++            if let Err(err) = std::fs::write(&tmp_file, &bytes) {
++                return Err(format!("error writing object file: {}", err));
++            }
++            if prof.enabled() {
++                prof.artifact_size(
++                    "object_file",
++                    tmp_file.file_name().unwrap().to_string_lossy(),
++                    bytes.len() as u64,
++                );
++            }
++            return Ok(CompiledModule {
++                name,
++                kind,
++                object: Some(tmp_file),
++                global_asm_object,
++                dwarf_object: None,
++                bytecode: None,
++                assembly: None,
++                llvm_ir: None,
++            });
++        }
++    };
+     let mut product = module.finish();
+ 
+     if let Some(mut debug) = debug {
+@@ -254,6 +381,12 @@ fn compile_cgu(
+             Ok(Some(global_asm_object_file))
+         })?;
+ 
++    if let AotObject::Wasm(m) = &aot_module.module {
++        for w in m.warnings() {
++            dcx.warn(format!("clif-to-wasm: {w} (the function traps when called)"));
++        }
++    }
++
+     prof.generic_activity_with_arg("write object file", &*cgu_name).run(|| {
+         emit_module(
+             output_filenames,
+diff --git a/compiler/rustc_codegen_cranelift/src/lib.rs b/compiler/rustc_codegen_cranelift/src/lib.rs
+index 5047a48bc..c5b21e8f0 100644
+--- a/compiler/rustc_codegen_cranelift/src/lib.rs
++++ b/compiler/rustc_codegen_cranelift/src/lib.rs
+@@ -28,9 +28,6 @@
+ extern crate rustc_symbol_mangling;
+ extern crate rustc_target;
+ 
+-// This prevents duplicating functions and statics that are already part of the host rustc process.
+-#[allow(unused_extern_crates)]
+-extern crate rustc_driver;
+ 
+ use std::any::Any;
+ use std::env;
+@@ -79,6 +76,7 @@
+ mod unwind_module;
+ mod value_and_place;
+ mod vtable;
++mod wasm;
+ 
+ mod prelude {
+     pub(crate) use cranelift_codegen::Context;
+@@ -165,10 +163,12 @@ fn init(&mut self, sess: &EarlySession) -> (CodegenBackendInit, TargetConfig) {
+ 
+         // FIXME return the actually used target features. this is necessary for #[cfg(target_feature)]
+         let target_features = match sess.target.arch {
++            #[allow(rustc::symbol_intern_string_literal)]
+             Arch::X86_64 if sess.target.os != Os::None => {
+                 // x86_64 mandates SSE2 support and rustc requires the x87 feature to be enabled
+                 vec![sym::fxsr, sym::sse, sym::sse2, Symbol::intern("x87")]
+             }
++            #[allow(rustc::symbol_intern_string_literal)]
+             Arch::AArch64 => match &sess.target.os {
+                 Os::None => vec![],
+                 // On macOS the aes, sha2 and sha3 features are enabled by default and ring
+@@ -179,6 +179,12 @@ fn init(&mut self, sess: &EarlySession) -> (CodegenBackendInit, TargetConfig) {
+                 // AArch64 mandates Neon support
+                 _ => vec![sym::neon],
+             },
++            Arch::Wasm32 | Arch::Wasm64 => {
++                crate::wasm::target_features_of(&sess.target, &sess.opts.cg.target_feature)
++                    .iter()
++                    .map(|f| Symbol::intern(f))
++                    .collect()
++            }
+             _ => vec![],
+         };
+ 
+@@ -363,6 +369,10 @@ fn build_isa(sess: &Session, jit: bool) -> Arc<dyn TargetIsa + 'static> {
+ 
+     let flags = settings::Flags::new(flags_builder);
+ 
++    if crate::wasm::is_wasm(sess) {
++        return crate::wasm::build_isa(sess, flags);
++    }
++
+     let mut isa_builder = match sess.opts.cg.target_cpu.as_deref() {
+         Some(NATIVE_CPU) => cranelift_native::builder_with_options(true).unwrap(),
+         Some(value) => {
+@@ -403,7 +413,7 @@ fn build_isa(sess: &Session, jit: bool) -> Arc<dyn TargetIsa + 'static> {
+ }
+ 
+ /// This is the entrypoint for a hot plugged rustc_codegen_cranelift
+-#[unsafe(no_mangle)]
++#[cfg_attr(not(target_family = "wasm"), unsafe(no_mangle))]
+ pub fn __rustc_codegen_backend() -> Box<dyn CodegenBackend> {
+     Box::new(CraneliftCodegenBackend { config: None })
+ }
+diff --git a/compiler/rustc_codegen_cranelift/src/main_shim.rs b/compiler/rustc_codegen_cranelift/src/main_shim.rs
+index 75dbfb122..212782098 100644
+--- a/compiler/rustc_codegen_cranelift/src/main_shim.rs
++++ b/compiler/rustc_codegen_cranelift/src/main_shim.rs
+@@ -53,11 +53,17 @@ fn create_entry_fn(
+             Unnormalized::new_wip(main_ret_ty.no_bound_vars().unwrap()),
+         );
+ 
++        // Some targets (wasm) call an entry point without arguments.
++        let argc_argv = tcx.sess.target.options.main_needs_argc_argv;
+         let cmain_sig = Signature {
+-            params: vec![
+-                AbiParam::new(m.target_config().pointer_type()),
+-                AbiParam::new(m.target_config().pointer_type()),
+-            ],
++            params: if argc_argv {
++                vec![
++                    AbiParam::new(m.target_config().pointer_type()),
++                    AbiParam::new(m.target_config().pointer_type()),
++                ]
++            } else {
++                vec![]
++            },
+             returns: vec![AbiParam::new(m.target_config().pointer_type() /*isize*/)],
+             call_conv: crate::conv_to_call_conv(
+                 tcx.sess,
+@@ -89,8 +95,12 @@ fn create_entry_fn(
+ 
+             let block = bcx.create_block();
+             bcx.switch_to_block(block);
+-            let arg_argc = bcx.append_block_param(block, m.target_config().pointer_type());
+-            let arg_argv = bcx.append_block_param(block, m.target_config().pointer_type());
++            let ptr = m.target_config().pointer_type();
++            let (arg_argc, arg_argv) = if argc_argv {
++                (bcx.append_block_param(block, ptr), bcx.append_block_param(block, ptr))
++            } else {
++                (bcx.ins().iconst(ptr, 0), bcx.ins().iconst(ptr, 0))
++            };
+             let arg_sigpipe = bcx.ins().iconst(types::I8, sigpipe as i64);
+ 
+             let main_func_ref = m.declare_func_in_func(main_func_id, bcx.func);
+diff --git a/compiler/rustc_codegen_cranelift/src/wasm.rs b/compiler/rustc_codegen_cranelift/src/wasm.rs
+new file mode 100644
+index 000000000..fe1710b5c
+--- /dev/null
++++ b/compiler/rustc_codegen_cranelift/src/wasm.rs
+@@ -0,0 +1,106 @@
++//! Compiling for wasm targets through `clif-to-wasm`, which turns
++//! the CLIF of each function into wasm and writes relocatable wasm objects
++//! that `wasm-ld` or `wild` link with the (LLVM-compiled) sysroot.
++
++use cranelift_codegen::isa::OwnedTargetIsa;
++use cranelift_codegen::settings;
++use clif_to_wasm::AddressType;
++use clif_to_wasm::object_module::{
++    ObjectOptions, THREADS_FEATURES, WasmObjectModule, frontend_isa,
++};
++use rustc_data_structures::unord::{ExtendUnord, UnordMap};
++use rustc_middle::ty::{Instance, TyCtxt};
++use rustc_session::Session;
++use rustc_span::def_id::LOCAL_CRATE;
++use rustc_target::spec::Arch;
++
++pub(crate) fn is_wasm(sess: &Session) -> bool {
++    matches!(sess.target.arch, Arch::Wasm32 | Arch::Wasm64)
++}
++
++fn address_type(sess: &Session) -> AddressType {
++    if sess.target.arch == Arch::Wasm64 { AddressType::I64 } else { AddressType::I32 }
++}
++
++/// The target features enabled by the target spec and `-Ctarget-feature`.
++pub(crate) fn target_features(sess: &Session) -> Vec<String> {
++    target_features_of(&sess.target, &sess.opts.cg.target_feature)
++}
++
++pub(crate) fn target_features_of(target: &rustc_target::spec::Target, cg: &str) -> Vec<String> {
++    let mut features: Vec<String> = Vec::new();
++    for list in [&*target.options.features, cg] {
++        for f in list.split(',') {
++            if let Some(name) = f.strip_prefix('+') {
++                if !features.iter().any(|x| x == name) {
++                    features.push(name.to_owned());
++                }
++            } else if let Some(name) = f.strip_prefix('-') {
++                features.retain(|x| x != name);
++            }
++        }
++    }
++    features
++}
++
++/// Whether the program has threads (shared memory and TLS).
++pub(crate) fn threads(sess: &Session) -> bool {
++    target_features(sess).iter().any(|f| f == "atomics")
++}
++
++/// Whether functions check their stack frames against `__stack_limit`
++/// (`-Cllvm-args=wasm-stack-limit`), which the program must define.
++pub(crate) fn stack_limit(sess: &Session) -> bool {
++    sess.opts.cg.llvm_args.iter().any(|a| a == "wasm-stack-limit")
++}
++
++pub(crate) fn build_isa(sess: &Session, flags: settings::Flags) -> OwnedTargetIsa {
++    frontend_isa(flags, address_type(sess))
++        .unwrap_or_else(|err| sess.dcx().fatal(format!("failed to build TargetIsa: {err}")))
++}
++
++/// The functions imported with `#[link(wasm_import_module = "...")]`: for
++/// each (mangled) symbol name, the wasm module and field it is imported as,
++/// named as rustc_codegen_llvm names them.
++fn wasm_import_names(tcx: TyCtxt<'_>) -> UnordMap<String, (String, String)> {
++    let mut names = UnordMap::default();
++    for &cnum in tcx.crates(()).iter().chain([&LOCAL_CRATE]) {
++        names.extend_unord(tcx.wasm_import_module_map(cnum).items().map(|(&def_id, module)| {
++            let symbol = tcx.symbol_name(Instance::mono(tcx, def_id)).name.to_owned();
++            let field =
++                tcx.codegen_fn_attrs(def_id).symbol_name.unwrap_or_else(|| tcx.item_name(def_id));
++            (symbol, (module.clone(), field.to_string()))
++        }));
++    }
++    names
++}
++
++pub(crate) fn make_module(tcx: TyCtxt<'_>, isa: OwnedTargetIsa) -> WasmObjectModule {
++    let sess = tcx.sess;
++    let mut config = clif_to_wasm::Config::default();
++    config.module.address_type = address_type(sess);
++    // The sysroot is compiled by LLVM: use its convention for multiple
++    // return values.
++    config.module.demote_multi_results = true;
++    let threads = threads(sess);
++    let mut features: Vec<String> = THREADS_FEATURES.iter().map(|&f| f.to_owned()).collect();
++    if !threads {
++        features.retain(|f| f != "atomics");
++    }
++    for f in target_features(sess) {
++        if !features.contains(&f) {
++            features.push(f);
++        }
++    }
++    let mut options = ObjectOptions::default();
++    options.config = config;
++    options.threads = threads;
++    options.stack_limit = stack_limit(sess);
++    options.features = features;
++    // Functions using what the backend does not support yet trap when
++    // called, with a warning at compile time.
++    options.stub_unsupported = std::env::var("CG_CLIF_WASM_STRICT").as_deref() != Ok("1");
++    let names = wasm_import_names(tcx);
++    options.import_names = Box::new(move |symbol| names.get(symbol).cloned());
++    WasmObjectModule::new(isa, options)
++}
+diff --git a/compiler/rustc_codegen_ssa/src/back/link.rs b/compiler/rustc_codegen_ssa/src/back/link.rs
+index c1b7a80c3..fa784960c 100644
+--- a/compiler/rustc_codegen_ssa/src/back/link.rs
++++ b/compiler/rustc_codegen_ssa/src/back/link.rs
+@@ -2173,6 +2173,37 @@ fn get_object_file_path(sess: &Session, name: &str, self_contained: bool) -> Pat
+     PathBuf::from(name)
+ }
+ 
++/// Runs the linker through the `playground.spawn` import of a WASI host
++/// (such as the browser playground), which runs `argv[0]` with arguments
++/// `argv` to completion on the same filesystem and output streams, and
++/// returns its exit code (or -1 if it cannot run it).
++#[cfg(target_os = "wasi")]
++fn exec_linker_wasi(sess: &Session, cmd: &Command) -> io::Result<Output> {
++    use std::ffi::{CString, c_char};
++
++    #[link(wasm_import_module = "playground")]
++    unsafe extern "C" {
++        fn spawn(argv: *const *const c_char, argc: usize) -> i32;
++    }
++
++    let cmd = cmd.command();
++    let mut argv = vec![CString::new(cmd.get_program().as_encoded_bytes())?];
++    for arg in cmd.get_args() {
++        argv.push(CString::new(arg.as_encoded_bytes())?);
++    }
++    let ptrs: Vec<*const c_char> = argv.iter().map(|a| a.as_ptr()).collect();
++    match unsafe { spawn(ptrs.as_ptr(), ptrs.len()) } {
++        0 => Ok(Output { status: Default::default(), stdout: vec![], stderr: vec![] }),
++        -1 => Err(io::Error::new(io::ErrorKind::NotFound, "the host cannot run the linker")),
++        // `ExitStatus` cannot say "failed" on WASI. The linker has printed
++        // its errors to our stderr.
++        code => sess.dcx().fatal(format!(
++            "linking with `{}` failed: exit status {code}",
++            cmd.get_program().display()
++        )),
++    }
++}
++
+ fn exec_linker(
+     sess: &Session,
+     cmd: &Command,
+@@ -2180,6 +2211,10 @@ fn exec_linker(
+     flavor: LinkerFlavor,
+     tmpdir: &Path,
+ ) -> io::Result<Output> {
++    // WASI cannot spawn processes, but a host may offer to run the linker.
++    #[cfg(target_os = "wasi")]
++    return exec_linker_wasi(sess, cmd);
++
+     // When attempting to spawn the linker we run a risk of blowing out the
+     // size limits for spawning a new process with respect to the arguments
+     // we pass on the command line.
+diff --git a/compiler/rustc_codegen_ssa/src/back/linker.rs b/compiler/rustc_codegen_ssa/src/back/linker.rs
+index 49c2dbebc..51d1c8c1d 100644
+--- a/compiler/rustc_codegen_ssa/src/back/linker.rs
++++ b/compiler/rustc_codegen_ssa/src/back/linker.rs
+@@ -132,7 +132,9 @@ pub(crate) fn get_linker<'a>(
+     if !msvc_changed_path && let Some(path) = env::var_os("PATH") {
+         new_path.extend(env::split_paths(&path));
+     }
+-    cmd.env("PATH", env::join_paths(new_path).unwrap());
++    if cfg!(not(target_family = "wasm")) {
++        cmd.env("PATH", env::join_paths(new_path).unwrap());
++    }
+ 
+     // FIXME: Move `/LIBPATH` addition for uwp targets from the linker construction
+     // to the linker args construction.
+@@ -1745,7 +1747,38 @@ fn exported_symbols_for_proc_macro_crate(tcx: TyCtxt<'_>) -> Vec<SymbolExport> {
+     let stable_crate_id = tcx.stable_crate_id(LOCAL_CRATE);
+     let proc_macro_decls_name = rustc_session::generate_proc_macro_decls_symbol(stable_crate_id);
+ 
+-    vec![symbol_export_from_raw_name(tcx, proc_macro_decls_name, SymbolExportKind::Data)]
++    if tcx.sess.target.is_like_wasm {
++        vec![
++            symbol_export_from_raw_name(tcx, proc_macro_decls_name, SymbolExportKind::Data),
++            symbol_export_from_raw_name(
++                tcx,
++                "__rustc_proc_macro_alloc_buffer".to_owned(),
++                SymbolExportKind::Text,
++            ),
++            symbol_export_from_raw_name(
++                tcx,
++                "__rustc_proc_macro_buffer_replace".to_owned(),
++                SymbolExportKind::Text,
++            ),
++            symbol_export_from_raw_name(
++                tcx,
++                "__rustc_proc_macro_buffer_ptr".to_owned(),
++                SymbolExportKind::Text,
++            ),
++            symbol_export_from_raw_name(
++                tcx,
++                "__rustc_proc_macro_buffer_len".to_owned(),
++                SymbolExportKind::Text,
++            ),
++            symbol_export_from_raw_name(
++                tcx,
++                "__rustc_proc_macro_call_client".to_owned(),
++                SymbolExportKind::Text,
++            ),
++        ]
++    } else {
++        vec![symbol_export_from_raw_name(tcx, proc_macro_decls_name, SymbolExportKind::Data)]
++    }
+ }
+ 
+ pub(crate) fn linked_symbols(
+diff --git a/compiler/rustc_driver/Cargo.toml b/compiler/rustc_driver/Cargo.toml
+index 519097198..bd6f96fd1 100644
+--- a/compiler/rustc_driver/Cargo.toml
++++ b/compiler/rustc_driver/Cargo.toml
+@@ -4,7 +4,7 @@ version = "0.0.0"
+ edition = "2024"
+ 
+ [lib]
+-crate-type = ["dylib"]
++crate-type = ["lib", "dylib"]
+ 
+ [dependencies]
+ # tidy-alphabetical-start
+diff --git a/compiler/rustc_driver_impl/Cargo.toml b/compiler/rustc_driver_impl/Cargo.toml
+index 32c7b8321..ad4040527 100644
+--- a/compiler/rustc_driver_impl/Cargo.toml
++++ b/compiler/rustc_driver_impl/Cargo.toml
+@@ -60,6 +60,7 @@ ctrlc = "3.4.4"
+ [features]
+ # tidy-alphabetical-start
+ check_only = ['rustc_interface/check_only']
++cranelift = ['rustc_interface/cranelift']
+ jemalloc = []
+ llvm = ['rustc_interface/llvm']
+ llvm_offload = ['rustc_interface/llvm_offload']
+diff --git a/compiler/rustc_driver_impl/src/lib.rs b/compiler/rustc_driver_impl/src/lib.rs
+index 9978d1866..17efe0065 100644
+--- a/compiler/rustc_driver_impl/src/lib.rs
++++ b/compiler/rustc_driver_impl/src/lib.rs
+@@ -1449,7 +1449,7 @@ fn ice_path_with_config(config: Option<&UnstableOptions>) -> &'static Option<Pat
+         };
+         // Don't use a standard datetime format because Windows doesn't support `:` in paths
+         let file_now = jiff::Zoned::now().strftime("%Y-%m-%dT%H_%M_%S");
+-        let pid = std::process::id();
++        let pid = if cfg!(target_family = "wasm") { 1 } else { std::process::id() };
+         path.push(format!("rustc-ice-{file_now}-{pid}.txt"));
+         Some(path)
+     })
+diff --git a/compiler/rustc_expand/src/proc_macro.rs b/compiler/rustc_expand/src/proc_macro.rs
+index aa4e1aafc..f053261d6 100644
+--- a/compiler/rustc_expand/src/proc_macro.rs
++++ b/compiler/rustc_expand/src/proc_macro.rs
+@@ -1,6 +1,7 @@
+ use rustc_ast as ast;
+ use rustc_ast::tokenstream::TokenStream;
+ use rustc_data_structures::AtomicRef;
++use rustc_data_structures::marker::IntoDynSyncSend;
+ use rustc_data_structures::profiling::TimingGuard;
+ use rustc_errors::ErrorGuaranteed;
+ use rustc_parse::parser::{AllowConstBlockItems, ForceCollect, Parser};
+@@ -31,7 +32,7 @@ fn record_expand_proc_macro<'a>(
+ }
+ 
+ pub struct BangProcMacro {
+-    pub client: pm::bridge::client::Client,
++    pub client: IntoDynSyncSend<pm::bridge::server::DynClient>,
+ }
+ 
+ impl base::BangProcMacro for BangProcMacro {
+@@ -58,7 +59,7 @@ fn expand(
+ }
+ 
+ pub struct AttrProcMacro {
+-    pub client: pm::bridge::client::Client,
++    pub client: IntoDynSyncSend<pm::bridge::server::DynClient>,
+ }
+ 
+ impl base::AttrProcMacro for AttrProcMacro {
+@@ -88,7 +89,7 @@ fn expand(
+ }
+ 
+ pub struct DeriveProcMacro {
+-    pub client: DeriveClient,
++    pub client: IntoDynSyncSend<DeriveClient>,
+ }
+ 
+ impl MultiItemModifier for DeriveProcMacro {
+@@ -113,9 +114,9 @@ fn expand(
+         let res = if ecx.sess.opts.incremental.is_some()
+             && ecx.sess.opts.unstable_opts.cache_proc_macros
+         {
+-            (*EXPAND_DERIVE_MACRO_CACHED)(invoc_id, input, ecx, self.client)
++            (*EXPAND_DERIVE_MACRO_CACHED)(invoc_id, input, ecx, self.client.0.clone())
+         } else {
+-            expand_derive_macro(invoc_id, input, ecx, self.client)
++            expand_derive_macro(invoc_id, input, ecx, &self.client)
+         };
+ 
+         let Ok(output) = res else {
+@@ -156,13 +157,13 @@ fn expand(
+     }
+ }
+ 
+-type DeriveClient = pm::bridge::client::Client;
++type DeriveClient = pm::bridge::server::DynClient;
+ 
+ pub fn expand_derive_macro(
+     invoc_id: LocalExpnId,
+     input: TokenStream,
+     ecx: &mut ExtCtxt<'_>,
+-    client: DeriveClient,
++    client: &DeriveClient,
+ ) -> Result<TokenStream, ()> {
+     let _timer =
+         ecx.sess.prof.generic_activity_with_arg_recorder("expand_proc_macro", |recorder| {
+diff --git a/compiler/rustc_expand_queries/src/derive.rs b/compiler/rustc_expand_queries/src/derive.rs
+index 1254013ad..f0800cbeb 100644
+--- a/compiler/rustc_expand_queries/src/derive.rs
++++ b/compiler/rustc_expand_queries/src/derive.rs
+@@ -4,7 +4,7 @@
+ use rustc_proc_macro as pm;
+ use rustc_span::LocalExpnId;
+ 
+-type DeriveClient = pm::bridge::client::Client;
++type DeriveClient = pm::bridge::server::DynClient;
+ 
+ /// Stores the context necessary to expand a derive proc macro via a query.
+ struct QueryDeriveExpandCtx {
+@@ -29,7 +29,7 @@ fn enter<F, R>(ecx: &mut ExtCtxt<'_>, client: DeriveClient, f: F) -> R
+     /// Must be called while the `enter` function is active.
+     fn with<F, R>(f: F) -> R
+     where
+-        F: for<'a, 'b> FnOnce(&'b mut ExtCtxt<'a>, DeriveClient) -> R,
++        F: for<'a, 'b> FnOnce(&'b mut ExtCtxt<'a>, &DeriveClient) -> R,
+     {
+         DERIVE_EXPAND_CTX.with(|ctx| {
+             let ectx = {
+@@ -42,7 +42,7 @@ fn with<F, R>(f: F) -> R
+                 unsafe { casted.as_mut().unwrap() }
+             };
+ 
+-            f(ectx, ctx.client)
++            f(ectx, &ctx.client)
+         })
+     }
+ }
+diff --git a/compiler/rustc_interface/Cargo.toml b/compiler/rustc_interface/Cargo.toml
+index aea445679..b405b76ae 100644
+--- a/compiler/rustc_interface/Cargo.toml
++++ b/compiler/rustc_interface/Cargo.toml
+@@ -14,6 +14,7 @@ rustc_attr_ir = { path = "../rustc_attr_ir" }
+ rustc_attr_parsing = { path = "../rustc_attr_parsing" }
+ rustc_borrowck = { path = "../rustc_borrowck" }
+ rustc_builtin_macros = { path = "../rustc_builtin_macros" }
++rustc_codegen_cranelift = { path = "../rustc_codegen_cranelift", optional = true }
+ rustc_codegen_llvm = { path = "../rustc_codegen_llvm", optional = true }
+ rustc_codegen_ssa = { path = "../rustc_codegen_ssa" }
+ rustc_const_eval = { path = "../rustc_const_eval" }
+@@ -62,6 +63,7 @@ rustc_abi = { path = "../rustc_abi" }
+ [features]
+ # tidy-alphabetical-start
+ check_only = ['rustc_codegen_llvm?/check_only']
++cranelift = ['rustc_codegen_cranelift']
+ llvm = ['dep:rustc_codegen_llvm']
+ llvm_offload = ['rustc_codegen_llvm/llvm_offload']
+ # tidy-alphabetical-end
+diff --git a/compiler/rustc_interface/src/util.rs b/compiler/rustc_interface/src/util.rs
+index ec58c55f5..92beec3a9 100644
+--- a/compiler/rustc_interface/src/util.rs
++++ b/compiler/rustc_interface/src/util.rs
+@@ -419,6 +419,8 @@ pub fn get_codegen_backend(
+             "dummy" => || Box::new(DummyCodegenBackend),
+             #[cfg(feature = "llvm")]
+             "llvm" => rustc_codegen_llvm::LlvmCodegenBackend::new,
++            #[cfg(feature = "cranelift")]
++            "cranelift" => rustc_codegen_cranelift::__rustc_codegen_backend,
+             backend_name => get_codegen_sysroot(early_dcx, sysroot, backend_name),
+         }
+     });
+diff --git a/compiler/rustc_metadata/Cargo.toml b/compiler/rustc_metadata/Cargo.toml
+index 878957e87..86a4086f8 100644
+--- a/compiler/rustc_metadata/Cargo.toml
++++ b/compiler/rustc_metadata/Cargo.toml
+@@ -36,6 +36,7 @@ rustc_target = { path = "../rustc_target" }
+ tempfile = "3.7.1"
+ tracing = "0.1"
+ twox-hash = { version = "2", default-features = false, features = ["xxhash3_128", "std"] }
++wasmi = "1.0.9"
+ # tidy-alphabetical-end
+ 
+ [target.'cfg(target_os = "aix")'.dependencies]
+diff --git a/compiler/rustc_metadata/src/creader.rs b/compiler/rustc_metadata/src/creader.rs
+index 505cb5200..cd0ac6a07 100644
+--- a/compiler/rustc_metadata/src/creader.rs
++++ b/compiler/rustc_metadata/src/creader.rs
+@@ -11,7 +11,7 @@
+ use rustc_data_structures::fx::FxHashSet;
+ use rustc_data_structures::owned_slice::OwnedSlice;
+ use rustc_data_structures::svh::Svh;
+-use rustc_data_structures::sync::{self, FreezeReadGuard, FreezeWriteGuard};
++use rustc_data_structures::sync::{self, FreezeReadGuard, FreezeWriteGuard, IntoDynSyncSend};
+ use rustc_data_structures::unord::{UnordMap, UnordSet};
+ use rustc_expand::base::SyntaxExtension;
+ use rustc_hir::def_id::{CrateNum, LOCAL_CRATE, LocalDefId, StableCrateId};
+@@ -21,7 +21,7 @@
+ use rustc_lint_defs::builtin::{PARTIAL_STACK_PROTECTOR, UNUSED_CRATE_DEPENDENCIES};
+ use rustc_middle::ty::data_structures::IndexSet;
+ use rustc_middle::ty::{TyCtxt, TyCtxtFeed};
+-use rustc_proc_macro::bridge::client::Client as ProcMacroClient;
++use rustc_proc_macro::bridge::server::DynClient;
+ use rustc_session::Session;
+ use rustc_session::config::mitigation_coverage::{
+     DeniedPartialMitigationKind, DeniedPartialMitigationLevel,
+@@ -1082,7 +1082,7 @@ fn dlsym_proc_macros(
+         &self,
+         path: &Path,
+         stable_crate_id: StableCrateId,
+-    ) -> Result<&'static [ProcMacroClient], CrateError> {
++    ) -> Result<Vec<IntoDynSyncSend<DynClient>>, CrateError> {
+         Ok(crate::host_dylib::dlsym_proc_macros(path, stable_crate_id)?)
+     }
+ 
+diff --git a/compiler/rustc_metadata/src/host_dylib.rs b/compiler/rustc_metadata/src/host_dylib.rs
+index ad76eb4eb..e7e4e420c 100644
+--- a/compiler/rustc_metadata/src/host_dylib.rs
++++ b/compiler/rustc_metadata/src/host_dylib.rs
+@@ -1,18 +1,26 @@
++#[cfg(any(unix, windows))]
+ use std::error::Error;
+ use std::path::Path;
++use std::sync::Arc;
++#[cfg(any(unix, windows))]
+ use std::time::Duration;
+ 
++use rustc_data_structures::sync::IntoDynSyncSend;
++#[cfg(any(unix, windows))]
+ use rustc_fs_util::try_canonicalize;
+ use rustc_proc_macro::bridge::client::Client as ProcMacroClient;
++use rustc_proc_macro::bridge::server::DynClient;
+ use rustc_session::StableCrateId;
+ use tracing::debug;
+ 
+ use crate::locator::CrateError;
+ 
++#[cfg(any(unix, windows))]
+ fn format_dlopen_err(e: &(dyn std::error::Error + 'static)) -> String {
+     e.sources().map(|e| format!(": {e}")).collect()
+ }
+ 
++#[cfg(any(unix, windows))]
+ fn attempt_load_dylib(path: &Path) -> Result<libloading::Library, libloading::Error> {
+     #[cfg(target_os = "aix")]
+     if let Some(ext) = path.extension()
+@@ -36,6 +44,7 @@ fn attempt_load_dylib(path: &Path) -> Result<libloading::Library, libloading::Er
+     unsafe { libloading::Library::new(path) }
+ }
+ 
++#[cfg(any(unix, windows))]
+ // On Windows the compiler would sometimes intermittently fail to open the
+ // proc-macro DLL with `Error::LoadLibraryExW`. It is suspected that something in the
+ // system still holds a lock on the file, so we retry a few times before calling it
+@@ -103,6 +112,20 @@ fn from(err: DylibError) -> CrateError {
+     }
+ }
+ 
++/// Hosts without dynamic loading (such as WASI) cannot load proc macros or
++/// codegen backends from dylibs.
++#[cfg(not(any(unix, windows)))]
++pub unsafe fn load_symbol_from_dylib<T: Copy>(
++    path: &Path,
++    _sym_name: &str,
++) -> Result<T, DylibError> {
++    Err(DylibError::DlOpen(
++        path.display().to_string(),
++        "loading dynamic libraries is not supported on this host".to_owned(),
++    ))
++}
++
++#[cfg(any(unix, windows))]
+ pub unsafe fn load_symbol_from_dylib<T: Copy>(
+     path: &Path,
+     sym_name: &str,
+@@ -126,22 +149,339 @@ pub unsafe fn load_symbol_from_dylib<T: Copy>(
+ pub(crate) fn dlsym_proc_macros(
+     path: &Path,
+     stable_crate_id: StableCrateId,
+-) -> Result<&'static [ProcMacroClient], DylibError> {
++) -> Result<Vec<IntoDynSyncSend<DynClient>>, DylibError> {
+     let sym_name = rustc_session::generate_proc_macro_decls_symbol(stable_crate_id);
+     debug!("trying to dlsym proc_macros {} for symbol `{}`", path.display(), sym_name);
+ 
+     unsafe {
+         // FIXME(bjorn3) this depends on the unstable slice memory layout
+-        let result = crate::load_symbol_from_dylib::<*const &[ProcMacroClient]>(path, &sym_name);
++        let result = load_symbol_from_dylib::<*const &[ProcMacroClient]>(path, &sym_name);
+         match result {
+             Ok(result) => {
+                 debug!("loaded dlsym proc_macros {} for symbol `{}`", path.display(), sym_name);
+-                Ok(*result)
++                Ok((*result)
++                    .iter()
++                    .map(|proc_macro| IntoDynSyncSend(proc_macro.into_dyn_client()))
++                    .collect())
+             }
+-            Err(err) => {
+-                debug!("failed to dlsym proc_macros {} for symbol `{}`", path.display(), sym_name);
+-                Err(err)
++            Err(_err) => {
++                let engine = wasmi::Engine::default();
++                let module = wasmi::Module::new(&engine, std::fs::read(path).unwrap()).unwrap();
++
++                let mut store = wasmi::Store::new(&engine, ());
++                let mut linker = wasmi::Linker::new(&engine);
++                linker
++                    .func_wrap("env", "__rustc_proc_macro_dispatch", |_: u32, _: u32| -> () {
++                        unreachable!()
++                    })
++                    .unwrap();
++                add_wasi_to_linker(&mut linker, &module);
++                let instance = instantiate(&mut linker, &mut store, &module);
++
++                let memory = instance.get_export(&store, "memory").unwrap().into_memory().unwrap();
++
++                let sym = instance
++                    .get_export(&store, &sym_name)
++                    .unwrap()
++                    .into_global()
++                    .unwrap()
++                    .get(&store)
++                    .i32()
++                    .unwrap();
++
++                let mut data = [0; 8];
++                memory.read(&store, sym as usize, &mut data).unwrap();
++                let ptr = u32::from_le_bytes(data[..4].try_into().unwrap());
++                let len = u32::from_le_bytes(data[4..8].try_into().unwrap());
++
++                Ok((0..len)
++                    .map(|i| {
++                        let mut data = [0; 4];
++                        memory.read(&store, (ptr + 4 * i) as usize, &mut data).unwrap();
++                        let func_ptr = u32::from_le_bytes(data);
++
++                        IntoDynSyncSend(wasm_macro_client(engine.clone(), module.clone(), func_ptr))
++                    })
++                    .collect::<Vec<_>>())
+             }
+         }
+     }
+ }
++
++fn wasm_macro_client(engine: wasmi::Engine, module: wasmi::Module, func_ptr: u32) -> DynClient {
++    DynClient {
++        run: Arc::new(move |config| {
++            struct Ctx<'a> {
++                dispatch: rustc_proc_macro::bridge::Closure<'a>,
++                client_refs: Option<ClientRefs>,
++            }
++
++            #[derive(Clone)]
++            struct ClientRefs {
++                memory: wasmi::Memory,
++                buffer_replace: wasmi::TypedFunc<(u32, u32), ()>,
++                buffer_ptr: wasmi::TypedFunc<(u32,), (u32,)>,
++                buffer_len: wasmi::TypedFunc<(u32,), (u32,)>,
++            }
++
++            impl ClientRefs {
++                fn read(
++                    &self,
++                    store: &mut impl wasmi::AsContextMut,
++                    buffer: u32,
++                ) -> Result<Vec<u8>, wasmi::Error> {
++                    let (buffer_ptr,) = self.buffer_ptr.call(&mut *store, (buffer,))?;
++                    let (buffer_len,) = self.buffer_len.call(&mut *store, (buffer,))?;
++                    let mut data = vec![0; buffer_len as usize];
++                    self.memory.read(store, buffer_ptr as usize, &mut data)?;
++                    Ok(data)
++                }
++            }
++
++            let mut store =
++                wasmi::Store::new(&engine, Ctx { dispatch: config.dispatch, client_refs: None });
++            let mut linker: wasmi::Linker<Ctx<'_>> = wasmi::Linker::new(&engine);
++            linker
++                .func_new(
++                    "env",
++                    "__rustc_proc_macro_dispatch",
++                    wasmi::FuncType::new([wasmi::ValType::I32, wasmi::ValType::I32], []),
++                    |mut caller, inputs, _outputs| {
++                        let client_refs = caller.data().client_refs.clone().unwrap();
++                        let input_buffer = inputs[0].i32().unwrap().cast_unsigned();
++                        let output_buffer = inputs[1].i32().unwrap().cast_unsigned();
++
++                        let input_buffer_data = client_refs.read(&mut caller, input_buffer)?;
++
++                        let output_buffer_data =
++                            caller.data_mut().dispatch.call(input_buffer_data.into());
++
++                        client_refs.buffer_replace.call(
++                            &mut caller,
++                            (output_buffer, output_buffer_data.len().try_into().unwrap()),
++                        )?;
++                        let (output_buffer_ptr,) =
++                            client_refs.buffer_ptr.call(&mut caller, (output_buffer,))?;
++                        client_refs.memory.write(
++                            &mut caller,
++                            output_buffer_ptr as usize,
++                            &output_buffer_data,
++                        )?;
++
++                        Ok(())
++                    },
++                )
++                .unwrap();
++            add_wasi_to_linker(&mut linker, &module);
++            let instance = instantiate(&mut linker, &mut store, &module);
++
++            fn get_func<T: wasmi::WasmParams, U: wasmi::WasmResults>(
++                instance: &wasmi::Instance,
++                store: &impl wasmi::AsContext,
++                name: &str,
++            ) -> wasmi::TypedFunc<T, U> {
++                instance.get_export(store, name).unwrap().into_func().unwrap().typed(store).unwrap()
++            }
++
++            let client_refs = ClientRefs {
++                memory: instance.get_export(&store, "memory").unwrap().into_memory().unwrap(),
++                buffer_replace: get_func(&instance, &store, "__rustc_proc_macro_buffer_replace"),
++                buffer_ptr: get_func(&instance, &store, "__rustc_proc_macro_buffer_ptr"),
++                buffer_len: get_func(&instance, &store, "__rustc_proc_macro_buffer_len"),
++            };
++            store.data_mut().client_refs = Some(client_refs.clone());
++
++            let alloc_buffer: wasmi::TypedFunc<(u32,), (u32,)> =
++                get_func(&instance, &store, "__rustc_proc_macro_alloc_buffer");
++
++            let call_client: wasmi::TypedFunc<(u32, u32), (u32,)> =
++                get_func(&instance, &store, "__rustc_proc_macro_call_client");
++
++            let (input_buffer,) =
++                alloc_buffer.call(&mut store, (config.input.len().try_into().unwrap(),)).unwrap();
++            let input_buffer_ptr =
++                client_refs.buffer_ptr.call(&mut store, (input_buffer,)).unwrap().0;
++            instance
++                .get_export(&store, "memory")
++                .unwrap()
++                .into_memory()
++                .unwrap()
++                .write(&mut store, input_buffer_ptr as usize, &config.input)
++                .unwrap();
++
++            let (output_buffer,) = call_client.call(&mut store, (input_buffer, func_ptr)).unwrap();
++
++            let output_buffer_data = client_refs.read(&mut store, output_buffer).unwrap();
++
++            output_buffer_data.into()
++        }),
++    }
++}
++
++/// Instantiates a wasm proc macro and runs its WASI reactor initialization.
++fn instantiate<T>(
++    linker: &mut wasmi::Linker<T>,
++    store: &mut wasmi::Store<T>,
++    module: &wasmi::Module,
++) -> wasmi::Instance {
++    let instance = linker.instantiate_and_start(&mut *store, module).unwrap();
++    if let Some(init) = instance.get_typed_func::<(), ()>(&*store, "_initialize").ok() {
++        init.call(&mut *store, ()).unwrap();
++    }
++    instance
++}
++
++/// Defines the parts of WASI preview 1 that a wasm proc macro may use: it can
++/// write to stdout and stderr, read the clock and random numbers, and sees the
++/// compiler's environment variables (Cargo's `CARGO_PKG_NAME` and the like,
++/// which macros such as wasm-bindgen's read while expanding), but no arguments
++/// or files. Other WASI functions it imports fail with `ENOSYS`.
++fn add_wasi_to_linker<T>(linker: &mut wasmi::Linker<T>, module: &wasmi::Module) {
++    use std::hash::BuildHasher;
++    use std::io::Write;
++    use std::sync::LazyLock;
++
++    use wasmi::{Caller, Error};
++
++    const WASI: &str = "wasi_snapshot_preview1";
++    const EBADF: i32 = 8;
++    const EIO: i32 = 29;
++    const ENOSYS: i32 = 52;
++    const DEFINED: &[&str] = &[
++        "args_get",
++        "args_sizes_get",
++        "clock_time_get",
++        "environ_get",
++        "environ_sizes_get",
++        "fd_prestat_get",
++        "fd_write",
++        "proc_exit",
++        "random_get",
++        "sched_yield",
++    ];
++
++    /// The compiler's environment as WASI hands it over: one `NAME=value\0` per variable.
++    static ENVIRON: LazyLock<Vec<Vec<u8>>> = LazyLock::new(|| {
++        std::env::vars_os()
++            .map(|(name, value)| {
++                [name.as_encoded_bytes(), b"=", value.as_encoded_bytes(), b"\0"].concat()
++            })
++            .collect()
++    });
++
++    fn memory<T>(caller: &Caller<'_, T>) -> Result<wasmi::Memory, Error> {
++        caller
++            .get_export("memory")
++            .and_then(wasmi::Extern::into_memory)
++            .ok_or_else(|| Error::new("the wasm proc macro exports no memory"))
++    }
++    fn write<T>(caller: &mut Caller<'_, T>, ptr: u32, data: &[u8]) -> Result<(), Error> {
++        Ok(memory(caller)?.write(caller, ptr as usize, data)?)
++    }
++    fn sizes_get<T>(mut caller: Caller<'_, T>, count: u32, size: u32) -> Result<i32, Error> {
++        write(&mut caller, count, &0u32.to_le_bytes())?;
++        write(&mut caller, size, &0u32.to_le_bytes())?;
++        Ok(0)
++    }
++
++    linker.func_wrap(WASI, "args_get", |_: Caller<'_, T>, _: u32, _: u32| 0i32).unwrap();
++    linker
++        .func_wrap(WASI, "args_sizes_get", |c: Caller<'_, T>, n: u32, size: u32| sizes_get(c, n, size))
++        .unwrap();
++    linker
++        .func_wrap(WASI, "environ_get", |mut caller: Caller<'_, T>, pointers: u32, buf: u32| {
++            let mut at = buf;
++            for (i, entry) in ENVIRON.iter().enumerate() {
++                write(&mut caller, pointers + 4 * i as u32, &at.to_le_bytes())?;
++                write(&mut caller, at, entry)?;
++                at += entry.len() as u32;
++            }
++            Ok(0i32)
++        })
++        .unwrap();
++    linker
++        .func_wrap(WASI, "environ_sizes_get", |mut caller: Caller<'_, T>, count: u32, size: u32| {
++            let bytes: usize = ENVIRON.iter().map(Vec::len).sum();
++            write(&mut caller, count, &(ENVIRON.len() as u32).to_le_bytes())?;
++            write(&mut caller, size, &(bytes as u32).to_le_bytes())?;
++            Ok(0i32)
++        })
++        .unwrap();
++    linker
++        .func_wrap(
++            WASI,
++            "clock_time_get",
++            |mut caller: Caller<'_, T>, _id: u32, _precision: u64, time: u32| {
++                let now = std::time::SystemTime::now()
++                    .duration_since(std::time::UNIX_EPOCH)
++                    .map_or(0, |d| d.as_nanos() as u64);
++                write(&mut caller, time, &now.to_le_bytes())?;
++                Ok(0i32)
++            },
++        )
++        .unwrap();
++    linker.func_wrap(WASI, "fd_prestat_get", |_: Caller<'_, T>, _: u32, _: u32| EBADF).unwrap();
++    linker
++        .func_wrap(
++            WASI,
++            "fd_write",
++            |mut caller: Caller<'_, T>, fd: u32, iovs: u32, iovs_len: u32, written: u32| {
++                let memory = memory(&caller)?;
++                let mut data = Vec::new();
++                for i in 0..iovs_len {
++                    let mut iov = [0; 8];
++                    memory.read(&caller, (iovs + 8 * i) as usize, &mut iov)?;
++                    let ptr = u32::from_le_bytes(iov[..4].try_into().unwrap());
++                    let len = u32::from_le_bytes(iov[4..].try_into().unwrap());
++                    let start = data.len();
++                    data.resize(start + len as usize, 0);
++                    memory.read(&caller, ptr as usize, &mut data[start..])?;
++                }
++                let result = match fd {
++                    1 => std::io::stdout().write_all(&data),
++                    2 => std::io::stderr().write_all(&data),
++                    _ => return Ok(EBADF),
++                };
++                if result.is_err() {
++                    return Ok(EIO);
++                }
++                write(&mut caller, written, &(data.len() as u32).to_le_bytes())?;
++                Ok(0)
++            },
++        )
++        .unwrap();
++    linker
++        .func_wrap(WASI, "proc_exit", |_: Caller<'_, T>, code: i32| -> Result<(), Error> {
++            Err(Error::i32_exit(code))
++        })
++        .unwrap();
++    linker
++        .func_wrap(WASI, "random_get", |mut caller: Caller<'_, T>, buf: u32, len: u32| {
++            let state = std::collections::hash_map::RandomState::new();
++            let data: Vec<u8> =
++                (0..len.div_ceil(8)).flat_map(|i| state.hash_one(i).to_le_bytes()).collect();
++            write(&mut caller, buf, &data[..len as usize])?;
++            Ok(0i32)
++        })
++        .unwrap();
++    linker.func_wrap(WASI, "sched_yield", |_: Caller<'_, T>| 0i32).unwrap();
++
++    for import in module.imports() {
++        if import.module() != WASI || DEFINED.contains(&import.name()) {
++            continue;
++        }
++        let Some(ty) = import.ty().func() else { continue };
++        let name = import.name().to_owned();
++        let returns_errno = ty.results() == [wasmi::ValType::I32];
++        linker
++            .func_new(WASI, &name.clone(), ty.clone(), move |_, _, results| {
++                if returns_errno {
++                    results[0] = wasmi::Val::I32(ENOSYS);
++                    Ok(())
++                } else {
++                    Err(Error::new(format!("wasm proc macros cannot use WASI's `{name}`")))
++                }
++            })
++            .unwrap();
++    }
++}
+diff --git a/compiler/rustc_metadata/src/locator.rs b/compiler/rustc_metadata/src/locator.rs
+index 557131ab4..eff3c020e 100644
+--- a/compiler/rustc_metadata/src/locator.rs
++++ b/compiler/rustc_metadata/src/locator.rs
+@@ -223,9 +223,10 @@
+ use rustc_data_structures::memmap::Mmap;
+ use rustc_data_structures::owned_slice::{OwnedSlice, slice_owned};
+ use rustc_data_structures::svh::Svh;
++use rustc_data_structures::sync::IntoDynSyncSend;
+ use rustc_errors::{DiagArgValue, IntoDiagArg};
+ use rustc_fs_util::try_canonicalize;
+-use rustc_proc_macro::bridge::client::Client as ProcMacroClient;
++use rustc_proc_macro::bridge::server::DynClient;
+ use rustc_session::filesearch::FileSearch;
+ use rustc_session::search_paths::PathKind;
+ use rustc_session::utils::CanonicalizedPath;
+@@ -987,7 +988,8 @@ pub fn get_proc_macros(
+     path: &Path,
+     metadata_loader: &dyn MetadataLoader,
+     cfg_version: &'static str,
+-) -> IoResult<Vec<(ProcMacroClient, ProcMacroKind)>> {
++) -> IoResult<Vec<(IntoDynSyncSend<DynClient>, ProcMacroKind)>> {
++    // FIXME support wasm proc-macros
+     let host_tuple = TargetTuple::from_tuple(config::host_tuple());
+     let (host, _) = Target::search(&host_tuple, Path::new(""), false).unwrap();
+ 
+@@ -1004,7 +1006,7 @@ pub fn get_proc_macros(
+     let proc_macro_info = metadata.get_proc_macro_info();
+     assert_eq!(proc_macro_info.len(), clients.len());
+ 
+-    Ok(clients.into_iter().copied().zip(proc_macro_info).collect())
++    Ok(clients.into_iter().zip(proc_macro_info).collect())
+ }
+ 
+ // ------------------------------------------ Error reporting -------------------------------------
+diff --git a/compiler/rustc_metadata/src/rmeta/decoder.rs b/compiler/rustc_metadata/src/rmeta/decoder.rs
+index cec1c7c09..cdfefaf07 100644
+--- a/compiler/rustc_metadata/src/rmeta/decoder.rs
++++ b/compiler/rustc_metadata/src/rmeta/decoder.rs
+@@ -13,7 +13,7 @@
+ use rustc_data_structures::fingerprint::Fingerprint;
+ use rustc_data_structures::fx::FxIndexMap;
+ use rustc_data_structures::owned_slice::OwnedSlice;
+-use rustc_data_structures::sync::Lock;
++use rustc_data_structures::sync::{IntoDynSyncSend, Lock};
+ use rustc_data_structures::unhash::UnhashMap;
+ use rustc_expand::base::{SyntaxExtension, SyntaxExtensionKind};
+ use rustc_expand::proc_macro::{AttrProcMacro, BangProcMacro, DeriveProcMacro};
+@@ -26,7 +26,7 @@
+ use rustc_middle::mir::interpret::{AllocDecodingSession, AllocDecodingState};
+ use rustc_middle::ty::codec::{TyDecoder, forward_all_decoder_methods_to};
+ use rustc_middle::ty::{RestrictionKind, Visibility};
+-use rustc_proc_macro::bridge::client::Client as ProcMacroClient;
++use rustc_proc_macro::bridge::server::DynClient;
+ use rustc_serialize::opaque::MemDecoder;
+ use rustc_serialize::{Decodable, Decoder};
+ use rustc_session::config::TargetModifier;
+@@ -114,7 +114,7 @@ pub(crate) struct CrateMetadata {
+     /// as it is from external crate.
+     incoherent_impls: FxIndexMap<SimplifiedType, LazyArray<LocalDefId>>,
+     /// Proc macro function pointers for this crate, if it's a proc macro crate.
+-    raw_proc_macros: Option<&'static [ProcMacroClient]>,
++    raw_proc_macros: Option<Vec<IntoDynSyncSend<DynClient>>>,
+     /// Source maps for code from the crate.
+     source_map_import_info: Lock<Vec<Option<ImportedSourceFile>>>,
+     /// For every definition in this crate, maps its `DefPathHash` to its `DefIndex`.
+@@ -1042,7 +1042,11 @@ fn missing(&self, descr: &str, id: DefIndex) -> ! {
+         bug!("missing `{descr}` for {:?}", self.local_def_id(id))
+     }
+ 
+-    fn raw_proc_macro(&self, tcx: TyCtxt<'_>, id: DefIndex) -> (ProcMacroClient, ProcMacroKind) {
++    fn raw_proc_macro(
++        &self,
++        tcx: TyCtxt<'_>,
++        id: DefIndex,
++    ) -> (IntoDynSyncSend<DynClient>, ProcMacroKind) {
+         // DefIndex's in root.proc_macro_data have a one-to-one correspondence
+         // with items in 'raw_proc_macros'.
+         let (pos, (_id, kind)) = self
+@@ -1055,7 +1059,7 @@ fn raw_proc_macro(&self, tcx: TyCtxt<'_>, id: DefIndex) -> (ProcMacroClient, Pro
+             .enumerate()
+             .find(|(_pos, (i, _))| i.local_def_index == id)
+             .unwrap();
+-        (self.raw_proc_macros.unwrap()[pos], kind.decode((self, tcx)))
++        (self.raw_proc_macros.as_ref().unwrap()[pos].clone(), kind.decode((self, tcx)))
+     }
+ 
+     fn opt_item_name(&self, item_index: DefIndex) -> Option<Symbol> {
+@@ -1999,7 +2003,7 @@ pub(crate) fn new(
+         blob: MetadataBlob,
+         root: CrateRoot,
+         unhashed: CrateRootUnhashed,
+-        raw_proc_macros: Option<&'static [ProcMacroClient]>,
++        raw_proc_macros: Option<Vec<IntoDynSyncSend<DynClient>>>,
+         cnum: CrateNum,
+         cnum_map: CrateNumMap,
+         dep_kind: CrateDepKind,
+diff --git a/compiler/rustc_session/src/filesearch.rs b/compiler/rustc_session/src/filesearch.rs
+index 10c62d932..bf15a94f4 100644
+--- a/compiler/rustc_session/src/filesearch.rs
++++ b/compiler/rustc_session/src/filesearch.rs
+@@ -4,6 +4,7 @@
+ use std::sync::Arc;
+ use std::{env, fs, iter};
+ 
++#[cfg(any(unix, windows))]
+ use rustc_fs_util::try_canonicalize;
+ use rustc_target::spec::Target;
+ 
+@@ -341,6 +342,10 @@ fn from_env_args_next() -> Option<PathBuf> {
+         rustlib_path.exists().then_some(p)
+     }
+ 
++    if cfg!(target_os = "wasi") {
++        return PathBuf::from("dist");
++    }
++
+     from_env_args_next()
+         .unwrap_or_else(|| default_from_rustc_driver_dll().expect("Failed finding sysroot"))
+ }
+diff --git a/compiler/rustc_session/src/output.rs b/compiler/rustc_session/src/output.rs
+index e24d5f3dd..65225b2c5 100644
+--- a/compiler/rustc_session/src/output.rs
++++ b/compiler/rustc_session/src/output.rs
+@@ -45,6 +45,10 @@ pub fn out_filename(
+ /// check this already -- however, the Linux linker will happily overwrite a
+ /// read-only file. We should be consistent.
+ pub fn check_file_is_writeable(file: &Path, sess: &Session) {
++    // WASI has no notion of file permissions to check.
++    if cfg!(target_os = "wasi") {
++        return;
++    }
+     if !is_writeable(file) {
+         sess.dcx().emit_fatal(FileIsNotWriteable { file });
+     }
+diff --git a/compiler/rustc_session/src/session.rs b/compiler/rustc_session/src/session.rs
+index c1bd8b611..94054f66a 100644
+--- a/compiler/rustc_session/src/session.rs
++++ b/compiler/rustc_session/src/session.rs
+@@ -1415,7 +1415,7 @@ pub fn build_session(
+     let EarlySession { target, host, opts: sopts, psess } = &early_sess;
+     let dcx = psess.dcx();
+ 
+-    let wasm_proc_macro_tuple = TargetTuple::from_tuple("wasm32-wasip2");
++    let wasm_proc_macro_tuple = TargetTuple::from_tuple("wasm32-wasip1");
+     let (wasm_proc_macro_target, target_warnings) = Target::search(
+         &wasm_proc_macro_tuple,
+         sopts.sysroot.path(),
+diff --git a/compiler/rustc_span/src/fatal_error.rs b/compiler/rustc_span/src/fatal_error.rs
+index 5e2d82681..b593b7dca 100644
+--- a/compiler/rustc_span/src/fatal_error.rs
++++ b/compiler/rustc_span/src/fatal_error.rs
+@@ -13,6 +13,11 @@ impl !Send for FatalError {}
+ 
+ impl FatalError {
+     pub fn raise(self) -> ! {
++        // Without unwinding (such as rustc on wasm) nothing could catch the
++        // marker; the diagnostics are out, so exit like the driver would.
++        #[cfg(panic = "abort")]
++        std::process::exit(1);
++        #[cfg(not(panic = "abort"))]
+         std::panic::resume_unwind(Box::new(FatalErrorMarker))
+     }
+ }
+diff --git a/compiler/rustc_target/src/spec/targets/wasm32_wasip1.rs b/compiler/rustc_target/src/spec/targets/wasm32_wasip1.rs
+index 70215fca6..cb6a22d41 100644
+--- a/compiler/rustc_target/src/spec/targets/wasm32_wasip1.rs
++++ b/compiler/rustc_target/src/spec/targets/wasm32_wasip1.rs
+@@ -26,7 +26,7 @@ pub(crate) fn target() -> Target {
+     options.post_link_objects_self_contained = crt_objects::post_wasi_self_contained();
+ 
+     // FIXME: Figure out cases in which WASM needs to link with a native toolchain.
+-    options.link_self_contained = LinkSelfContainedDefault::True;
++    options.link_self_contained = LinkSelfContainedDefault::False;
+ 
+     // Right now this is a bit of a workaround but we're currently saying that
+     // the target by default has a static crt which we're taking as a signal
+diff --git a/compiler/rustc_target/src/spec/targets/wasm32_wasip1_threads.rs b/compiler/rustc_target/src/spec/targets/wasm32_wasip1_threads.rs
+index 8d26bd286..ce9e67075 100644
+--- a/compiler/rustc_target/src/spec/targets/wasm32_wasip1_threads.rs
++++ b/compiler/rustc_target/src/spec/targets/wasm32_wasip1_threads.rs
+@@ -37,7 +37,7 @@ pub(crate) fn target() -> Target {
+     options.post_link_objects_self_contained = crt_objects::post_wasi_self_contained();
+ 
+     // FIXME: Figure out cases in which WASM needs to link with a native toolchain.
+-    options.link_self_contained = LinkSelfContainedDefault::True;
++    options.link_self_contained = LinkSelfContainedDefault::False;
+ 
+     // Right now this is a bit of a workaround but we're currently saying that
+     // the target by default has a static crt which we're taking as a signal
+diff --git a/library/proc_macro/src/bridge/buffer.rs b/library/proc_macro/src/bridge/buffer.rs
+index 3176b9ea3..1e6d12ec8 100644
+--- a/library/proc_macro/src/bridge/buffer.rs
++++ b/library/proc_macro/src/bridge/buffer.rs
+@@ -1,7 +1,7 @@
+ //! Buffer management for same-process client<->server communication.
+ 
+ use std::mem::{self, ManuallyDrop};
+-use std::ops::Deref;
++use std::ops::{Deref, DerefMut};
+ use std::slice;
+ 
+ #[repr(C)]
+@@ -31,6 +31,13 @@ fn deref(&self) -> &[u8] {
+     }
+ }
+ 
++impl DerefMut for Buffer {
++    #[inline]
++    fn deref_mut(&mut self) -> &mut [u8] {
++        unsafe { slice::from_raw_parts_mut(self.data as *mut u8, self.len) }
++    }
++}
++
+ impl Buffer {
+     #[inline]
+     pub(super) fn new() -> Self {
+diff --git a/library/proc_macro/src/bridge/client.rs b/library/proc_macro/src/bridge/client.rs
+index 48e6245ec..090797167 100644
+--- a/library/proc_macro/src/bridge/client.rs
++++ b/library/proc_macro/src/bridge/client.rs
+@@ -297,3 +297,56 @@ pub const fn expand2(
+         }
+     }
+ }
++
++#[cfg(target_family = "wasm")]
++#[allow(unsafe_code)]
++#[unsafe(no_mangle)]
++fn __rustc_proc_macro_alloc_buffer(len: usize) -> *mut Buffer {
++    Box::into_raw(Box::new(Buffer::from(vec![0; len])))
++}
++
++#[cfg(target_family = "wasm")]
++#[allow(unsafe_code)]
++#[unsafe(no_mangle)]
++unsafe fn __rustc_proc_macro_buffer_replace(buffer: *mut Buffer, len: usize) {
++    unsafe { (*buffer) = Buffer::from(vec![0; len]) }
++}
++
++#[cfg(target_family = "wasm")]
++#[allow(unsafe_code)]
++#[unsafe(no_mangle)]
++unsafe fn __rustc_proc_macro_buffer_ptr(buffer: *mut Buffer) -> *mut u8 {
++    unsafe { (*buffer).as_mut_ptr() }
++}
++
++#[cfg(target_family = "wasm")]
++#[allow(unsafe_code)]
++#[unsafe(no_mangle)]
++unsafe fn __rustc_proc_macro_buffer_len(buffer: *mut Buffer) -> usize {
++    unsafe { (&*buffer).len() }
++}
++
++#[cfg(target_family = "wasm")]
++#[allow(unsafe_code)]
++#[unsafe(no_mangle)]
++fn __rustc_proc_macro_call_client(
++    input: &mut Buffer,
++    client: extern "C" fn(BridgeConfig<'_>) -> Buffer,
++) -> *mut Buffer {
++    #[link(wasm_import_module = "env")]
++    unsafe extern "C" {
++        fn __rustc_proc_macro_dispatch(input: &Buffer, output: &mut Buffer);
++    }
++
++    let dispatch = closure::Closure::from(Box::leak(Box::new(|input| {
++        let mut output = Buffer::new();
++        unsafe { __rustc_proc_macro_dispatch(&input, &mut output) }
++        output
++    })));
++
++    Box::into_raw(Box::new(client(BridgeConfig {
++        input: input.take(),
++        dispatch,
++        force_show_panics: true,
++    })))
++}
+diff --git a/library/proc_macro/src/bridge/closure.rs b/library/proc_macro/src/bridge/closure.rs
+index 88c4dd663..56e06b943 100644
+--- a/library/proc_macro/src/bridge/closure.rs
++++ b/library/proc_macro/src/bridge/closure.rs
+@@ -5,7 +5,7 @@
+ use super::Buffer;
+ 
+ #[repr(C)]
+-pub(super) struct Closure<'a> {
++pub struct Closure<'a> {
+     call: extern "C" fn(*mut Env, Buffer) -> Buffer,
+     env: *mut Env,
+     // Prevent Send and Sync impls.
+@@ -26,7 +26,7 @@ extern "C" fn call<F: FnMut(Buffer) -> Buffer>(env: *mut Env, arg: Buffer) -> Bu
+ }
+ 
+ impl<'a> Closure<'a> {
+-    pub(super) fn call(&mut self, arg: Buffer) -> Buffer {
++    pub fn call(&mut self, arg: Buffer) -> Buffer {
+         (self.call)(self.env, arg)
+     }
+ }
+diff --git a/library/proc_macro/src/bridge/mod.rs b/library/proc_macro/src/bridge/mod.rs
+index 4b12ed005..12357e670 100644
+--- a/library/proc_macro/src/bridge/mod.rs
++++ b/library/proc_macro/src/bridge/mod.rs
+@@ -108,6 +108,7 @@ fn ts_into_trees(
+ mod symbol;
+ 
+ use buffer::Buffer;
++pub use closure::Closure;
+ pub use panic_message::PanicMessage;
+ use rpc::{Decode, Encode};
+ 
+@@ -119,13 +120,13 @@ fn ts_into_trees(
+ #[repr(C)]
+ pub struct BridgeConfig<'a> {
+     /// Buffer used to pass initial input to the client.
+-    input: Buffer,
++    pub input: Buffer,
+ 
+     /// Server-side function that the client uses to make requests.
+-    dispatch: closure::Closure<'a>,
++    pub dispatch: closure::Closure<'a>,
+ 
+     /// If 'true', always invoke the default panic hook
+-    force_show_panics: bool,
++    pub force_show_panics: bool,
+ }
+ 
+ impl !Send for BridgeConfig<'_> {}
+diff --git a/library/proc_macro/src/bridge/server.rs b/library/proc_macro/src/bridge/server.rs
+index ff525c6cd..55b849617 100644
+--- a/library/proc_macro/src/bridge/server.rs
++++ b/library/proc_macro/src/bridge/server.rs
+@@ -4,7 +4,7 @@
+ use std::hash::Hash;
+ use std::ops::{Bound, Range};
+ use std::sync::atomic::AtomicU32;
+-use std::sync::mpsc;
++use std::sync::{Arc, mpsc};
+ use std::{panic, thread};
+ 
+ use crate::bridge::{
+@@ -139,7 +139,7 @@ fn run_bridge_and_client(
+         &self,
+         dispatcher: &mut Dispatcher<impl Server>,
+         input: Buffer,
+-        run_client: extern "C" fn(BridgeConfig<'_>) -> Buffer,
++        run_client: &(dyn Fn(BridgeConfig<'_>) -> Buffer + Sync),
+         force_show_panics: bool,
+     ) -> Buffer;
+ }
+@@ -188,30 +188,32 @@ fn run_bridge_and_client(
+         &self,
+         dispatcher: &mut Dispatcher<impl Server>,
+         input: Buffer,
+-        run_client: extern "C" fn(BridgeConfig<'_>) -> Buffer,
++        run_client: &(dyn Fn(BridgeConfig<'_>) -> Buffer + Sync),
+         force_show_panics: bool,
+     ) -> Buffer {
+         if self.cross_thread || ALREADY_RUNNING_SAME_THREAD.get() {
+             let (mut server, mut client) = MessagePipe::new();
+ 
+-            let join_handle = thread::spawn(move || {
+-                let mut dispatch = |b: Buffer| -> Buffer {
+-                    client.send(b);
+-                    client.recv().expect("server died while client waiting for reply")
+-                };
+-
+-                run_client(BridgeConfig {
+-                    input,
+-                    dispatch: (&mut dispatch).into(),
+-                    force_show_panics,
+-                })
+-            });
+-
+-            while let Some(b) = server.recv() {
+-                server.send(dispatcher.dispatch(b));
+-            }
++            thread::scope(|scope| {
++                let join_handle = scope.spawn(move || {
++                    let mut dispatch = |b: Buffer| -> Buffer {
++                        client.send(b);
++                        client.recv().expect("server died while client waiting for reply")
++                    };
++
++                    run_client(BridgeConfig {
++                        input,
++                        dispatch: (&mut dispatch).into(),
++                        force_show_panics,
++                    })
++                });
++
++                while let Some(b) = server.recv() {
++                    server.send(dispatcher.dispatch(b));
++                }
+ 
+-            join_handle.join().unwrap()
++                join_handle.join().unwrap()
++            })
+         } else {
+             let _guard = RunningSameThreadGuard::new();
+ 
+@@ -258,7 +260,7 @@ fn run_server<
+     strategy: &impl ExecutionStrategy,
+     server: S,
+     input: I,
+-    run_client: extern "C" fn(BridgeConfig<'_>) -> Buffer,
++    run_client: &(dyn Fn(BridgeConfig<'_>) -> Buffer + Sync),
+     force_show_panics: bool,
+ ) -> Result<O, PanicMessage> {
+     let mut dispatcher = Dispatcher { handle_store: HandleStore::new(), server };
+@@ -274,7 +276,18 @@ fn run_server<
+     Result::decode(&mut &buf[..], &mut dispatcher.handle_store)
+ }
+ 
++#[derive(Clone)]
++pub struct DynClient {
++    pub run: Arc<dyn Fn(BridgeConfig<'_>) -> Buffer + Send + Sync>,
++}
++
+ impl client::Client {
++    pub fn into_dyn_client(self) -> DynClient {
++        DynClient { run: Arc::new(move |config| (self.run)(config)) }
++    }
++}
++
++impl DynClient {
+     pub fn run1<S>(
+         &self,
+         strategy: &impl ExecutionStrategy,
+@@ -285,8 +298,8 @@ pub fn run1<S>(
+     where
+         S: Server,
+     {
+-        let client::Client { run } = *self;
+-        run_server(strategy, server, <MarkedTokenStream<S>>::mark(input), run, force_show_panics)
++        let DynClient { run } = self;
++        run_server(strategy, server, <MarkedTokenStream<S>>::mark(input), &**run, force_show_panics)
+             .map(|s| <Option<MarkedTokenStream<S>>>::unmark(s).unwrap_or_default())
+     }
+ 
+@@ -301,12 +314,12 @@ pub fn run2<S>(
+     where
+         S: Server,
+     {
+-        let client::Client { run } = *self;
++        let DynClient { run } = self;
+         run_server(
+             strategy,
+             server,
+             (<MarkedTokenStream<S>>::mark(input), <MarkedTokenStream<S>>::mark(input2)),
+-            run,
++            &**run,
+             force_show_panics,
+         )
+         .map(|s| <Option<MarkedTokenStream<S>>>::unmark(s).unwrap_or_default())
+diff --git a/src/bootstrap/src/core/build_steps/compile.rs b/src/bootstrap/src/core/build_steps/compile.rs
+index 4644cea0e..80cec70b2 100644
+--- a/src/bootstrap/src/core/build_steps/compile.rs
++++ b/src/bootstrap/src/core/build_steps/compile.rs
+@@ -2439,11 +2439,6 @@ fn run(self, builder: &Builder<'_>) -> Compiler {
+                 };
+ 
+                 match backend {
+-                    CodegenBackendKind::Cranelift => {
+-                        let stamp = builder
+-                            .ensure(CraneliftCodegenBackend { compilers: prepare_compilers() });
+-                        copy_codegen_backends_to_sysroot(builder, stamp, target_compiler);
+-                    }
+                     CodegenBackendKind::Gcc => {
+                         // We need to build cg_gcc for the host target of the compiler which we
+                         // build here, which is `target_compiler`.
+@@ -2513,7 +2508,9 @@ fn run(self, builder: &Builder<'_>) -> Compiler {
+                         // library sysroots, so that they are available for cg_gcc.
+                         dylib_set.install_to(builder, target_compiler);
+                     }
+-                    CodegenBackendKind::Llvm | CodegenBackendKind::Custom(_) => continue,
++                    CodegenBackendKind::Cranelift
++                    | CodegenBackendKind::Llvm
++                    | CodegenBackendKind::Custom(_) => continue,
+                 }
+             }
+         }
+diff --git a/src/bootstrap/src/core/session.rs b/src/bootstrap/src/core/session.rs
+index 67a4c1f3b..b703c05d4 100644
+--- a/src/bootstrap/src/core/session.rs
++++ b/src/bootstrap/src/core/session.rs
+@@ -14,6 +14,7 @@
+ use crate::core::build_steps::format::InternalRustfmt;
+ use crate::core::build_steps::test::TestTarget;
+ use crate::core::build_steps::vendor::VENDOR_DIR;
++use crate::core::backend::CodegenBackendKind;
+ use crate::core::builder::{Builder, Kind};
+ use crate::core::compiler::Compiler;
+ use crate::core::config::flags::{self, Subcommand};
+@@ -706,6 +707,14 @@ pub(crate) fn rustc_features(
+         if self.config.llvm_offload {
+             features.push("llvm_offload");
+         }
++        // A compiler that cannot load codegen backend dylibs (on wasm) links
++        // cg_clif in statically.
++        if self.config.enabled_codegen_backends(target).contains(&CodegenBackendKind::Cranelift)
++            && target.contains("wasm")
++            && check("cranelift")
++        {
++            features.push("cranelift");
++        }
+         // keep in sync with `bootstrap/compile.rs:rustc_cargo_env`
+         if self.config.rust_randomize_layout && check("rustc_randomized_layouts") {
+             features.push("rustc_randomized_layouts");
+diff --git a/src/bootstrap/src/utils/cc_detect.rs b/src/bootstrap/src/utils/cc_detect.rs
+index b73a18a91..f24ea2022 100644
+--- a/src/bootstrap/src/utils/cc_detect.rs
++++ b/src/bootstrap/src/utils/cc_detect.rs
+@@ -93,7 +93,7 @@ pub(crate) fn fill_compilers(sess: &mut Session) {
+     // as well. In the future it would be good to make this a no-op given that we shouldn't need to
+     // build any C/C++ code for wasm...
+     if sess.config.wasm_proc_macros {
+-        targets.insert(TargetSelection::from_user("wasm32-wasip2"));
++        targets.insert(TargetSelection::from_user("wasm32-unknown-unknown"));
+     }
+ 
+     for target in targets {
+diff --git a/src/bootstrap/src/utils/proc_macro_deps.rs b/src/bootstrap/src/utils/proc_macro_deps.rs
+index 960c58ade..815563aaa 100644
+--- a/src/bootstrap/src/utils/proc_macro_deps.rs
++++ b/src/bootstrap/src/utils/proc_macro_deps.rs
+@@ -6,6 +6,7 @@
+     "adler2",
+     "allocator_api2",
+     "ar_archive_writer",
++    "anyhow",
+     "askama_derive",
+     "askama_parser",
+     "basic_toml",
+@@ -35,6 +36,7 @@
+     "intl_pluralrules",
+     "jiff_core",
+     "jobserver",
++    "leb128",
+     "libc",
+     "log",
+     "memchr",
+@@ -80,6 +82,8 @@
+     "wasmparser",
+     "windows_link",
+     "windows_sys",
++    "wast",
++    "wiggle_generate",
+     "winnow",
+     "yoke",
+     "zerofrom",

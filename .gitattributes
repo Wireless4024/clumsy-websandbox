@@ -1,0 +1,3 @@
+# A blank context line in a unified diff is one space. The recipe checks
+# whitespace in the actual added lines with git apply --whitespace=error.
+recipes/*/*.patch whitespace=-blank-at-eol
