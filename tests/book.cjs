@@ -1,0 +1,75 @@
+// Called by serve.py --book SITE --test. Use one real browser compiler for
+// the rendered chapters, including mdBook's includes and hidden lines.
+const { readdirSync } = require("node:fs");
+const { chromium } = require("playwright");
+
+async function checkBook(paths) {
+  const { examples, exampleLine } = await import("./websandbox/run-snippets.js");
+  const { WebSandbox } = await import("./websandbox/sdk/websandbox.js");
+  const sandbox = await WebSandbox.load("./websandbox/payload/");
+  let total = 0, failed = 0;
+  try {
+    for (const path of paths) {
+      const response = await fetch(path);
+      if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
+      const doc = new DOMParser().parseFromString(await response.text(), "text/html");
+      for (const [i, { code, source, mode }] of examples(doc).entries()) {
+        const label = `${path} block ${i + 1}`;
+        const checks = ["compile_fail", "no_run", "should_panic"].filter(flag => code.classList.contains(flag));
+        const [expect] = checks;
+        const timer = setTimeout(() => sandbox.stop(), 60_000);
+        total++;
+        try {
+          if (checks.length > 1 || (mode === "simulation" && expect === "should_panic")) {
+            throw new Error(`incompatible flags: ${code.className}`);
+          }
+          if (expect === "compile_fail" || expect === "no_run") {
+            const result = await sandbox.compile(source, { mode });
+            if (expect === "compile_fail") {
+              const file = doc.querySelector("script[data-websandbox]").dataset.source;
+              const lines = source.split("\n").length;
+              const rejected = result.diagnostics.some(d => d.level === "error" && exampleLine(d.spans, file, lines));
+              if (result.wasm || !rejected) throw new Error("expected a compiler error in the example");
+            } else if (!result.wasm) throw result;
+          } else if (mode === "simulation") {
+            // Inputs and the meaning of frames belong to the book, not the runner.
+            (await sandbox.simulation(source)).close();
+          } else {
+            const result = await sandbox.run(source);
+            if (expect === "should_panic" ? !result.panicked : result.code !== 0) throw result;
+          }
+          console.log(`ok ${label}`);
+        } catch (error) {
+          failed++;
+          const details = error.diagnostics?.map(d => d.rendered).join("") ?? "";
+          console.error(`FAIL ${label}: ${error.message ?? error.trap ?? `exit ${error.code}`}\n` +
+            details + (error.stdout ?? ""));
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+    }
+  } finally {
+    sandbox.close();
+  }
+  if (!total) throw new Error("No rust,runnable examples found");
+  console.log(`${total - failed} of ${total} runnable blocks passed`);
+  return failed === 0;
+}
+
+async function main(site, url) {
+  const paths = readdirSync(site, { recursive: true })
+    .filter(path => path.endsWith(".html") && path !== "print.html")
+    .sort().map(path => path.split("/").map(encodeURIComponent).join("/"));
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage();
+    page.on("console", message => console.log(message.text()));
+    await page.goto(url);
+    if (!await page.evaluate(checkBook, paths)) process.exitCode = 1;
+  } finally {
+    await browser.close();
+  }
+}
+
+main(...process.argv.slice(2)).catch(error => { console.error(error); process.exitCode = 1; });

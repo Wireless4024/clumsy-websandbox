@@ -1,0 +1,5 @@
+[book]
+title = "WebSandbox examples"
+
+[output.html]
+additional-js = ["render.js"]

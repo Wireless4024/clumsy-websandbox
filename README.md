@@ -4,7 +4,8 @@ Build a Rust compiler and linker that run **as WebAssembly** and produce
 `wasm32-unknown-unknown` modules. Bake them, the standard library and optional
 Rust crates into a payload a host can load without Cargo. The
 [browser SDK](#use-the-browser-sdk) compiles and runs Rust in a tab, without
-a book, a Clumsy checkout or a server that executes code.
+a book, a Clumsy checkout or a server that executes code. The optional
+[mdBook adapter](#run-examples-in-mdbook) adds an editor and Run button.
 
 ## Build one nightly
 
@@ -161,11 +162,19 @@ try {
 
 - `load(directory, options?)` resolves the directory relative to the page.
   Progress counts compressed bytes of distinct blobs checked against the
-  manifest and unpacked in a worker. Fetch uses the browser's HTTP cache;
-  the SDK doesn't install a service worker or persist preferences.
-- `compile(source)` compiles a Rust 2024 `cdylib` as written. It returns
+  manifest and unpacked in a worker. Pass an `AbortSignal` as `signal` to
+  cancel loading. After loading, use `stop()` or `close()` instead.
+  Set `expectedId` to the approved manifest `id` to reject a different
+  payload before loading its blobs, for example after a site update.
+  By default, fetch uses the browser's HTTP cache. Set `cacheName` to a
+  dedicated Cache Storage name to keep verified compressed blobs across page
+  loads when storage permits. The SDK rechecks each hit; the host owns consent
+  and eviction (`await caches.delete(cacheName)`). No service worker is needed.
+- `compile(source, options?)` compiles a Rust 2024 `cdylib` as written. It returns
   `{ code, diagnostics, wasm }`: rustc's exit code, messages and a `Uint8Array`
   you can keep and pass to `WebAssembly.instantiate`, or `null` on failure.
+  For a compile-only check with the same entry point and bridge as `run`
+  or `simulation`, pass `{ mode: "run" }` or `{ mode: "simulation" }`.
 - `run(source, options?)` expects a synchronous `fn main()`. It appends the
   SDK's [entry macro](sdk/main.rs) and runs the module in a fresh worker.
   The bridge is compiled separately so `#![forbid(unsafe_code)]` still works.
@@ -174,10 +183,11 @@ try {
   the Rust print macros, including `eprintln!`, and panic messages unless
   [streaming](#live-output) is enabled. If a formatter itself traps, Rust's
   capture buffer can be unavailable. The target has no native console.
+  On a trap, `panicked` indicates whether the SDK's Rust panic hook ran.
   Diagnostics include `rendered` text and, where available, `level` and `spans`.
 - `simulation(source, options?)` keeps one [interactive program](#interactive-steps)
   alive between calls. Both `run` and `simulation` use the `websandbox` crate
-  name for the SDK bridge. `compile` doesn't inject the bridge.
+  name for the SDK bridge. Plain `compile(source)` doesn't inject the bridge.
 - Only one job can use a sandbox at a time. `stop()` ends a simulation, even
   between steps, or interrupts a compile or run. Await the pending call's
   `AbortError` before submitting the next job. `close()` releases the workers
@@ -260,6 +270,82 @@ The [25 MiB limit](https://developers.cloudflare.com/pages/platform/limits/#file
 applies to each file as uploaded, not the total payload or the decoded files.
 The check lists oversized files and exits nonzero on a violation or read error.
 It doesn't split files or impose a limit on builds for other hosts.
+
+## Run examples in mdBook
+
+With mdBook 0.5.4 on `PATH`, [stage the SDK](#use-the-browser-sdk) and
+[bake a preset](#bake-a-payload), then try the [example book](tests/book):
+
+```sh
+python3 -I mdbook.py tests/book presets/plain.toml -o build/book --pages
+python3 -I tests/serve.py --book build/book
+```
+
+Open `http://127.0.0.1:8000/`. Substitute a directory containing `book.toml`
+and a preset for your own book. [mdbook.py](mdbook.py) runs `mdbook build`
+with the remote playground disabled, then adds `websandbox/` and relative
+links to the **generated HTML**, not the Markdown. Use the standard HTML
+renderer and a new output directory. `--sdk` and `--payload` override the
+default staged directories. Rebuild the SDK when its source changes.
+
+Mark examples explicitly. Supply `fn main()` yourself, optionally hidden
+with mdBook's `# ` prefix. This keeps compiler line numbers identical to the
+editor's, without guessing which runtime a fragment needs.
+
+````markdown
+```rust,runnable
+# fn main() {
+println!("Hello, book!");
+# }
+```
+````
+
+- Unmarked blocks stay static. On pages without isolation or the required
+  browser APIs, the code is still readable without the controls.
+- **Edit** shows the full source. **Ctrl+Enter** or **Cmd+Enter** runs it;
+  compiler messages link to the editor. **Reset** restores the book's text.
+- **Run** asks before loading the SDK or payload. Approval is remembered for
+  this book path and payload when local storage is available. **Stop** can
+  cancel loading or interrupt the active program. One compiler serves the
+  page. **Forget permission** releases it and requests deletion of this
+  book's cached blobs and approval. Browser storage is best effort.
+- `--pages` writes a root `_headers` file for isolation and immutable blob
+  caching, then [checks all file sizes](#check-file-sizes-for-cloudflare-pages).
+  It won't overwrite an existing `_headers`. For other hosts use the
+  [SDK headers](#use-the-browser-sdk). Review [binary distribution](THIRD_PARTY.md#binary-distribution)
+  before publishing a site with a compiler or crates.
+
+### Book rendering hooks
+
+Use mdBook's `additional-js` to define `window.websandbox`, as in
+[render.js](tests/book/render.js). Both hooks receive the original `code`
+element, a fresh `view` element for this run and a `signal` aborted when it
+ends. Use the signal to release controls, listeners and timers.
+
+- `onOutput({ text, view, code, signal })` receives each [live chunk](#live-output),
+  even after the text panel's 200,000-character display limit. Returning a
+  promise holds the next chunk until the renderer is ready.
+- `simulation({ step, view, code, signal })` drives `rust,runnable,simulation`
+  blocks with [an `init` function](#interactive-steps). Await each `step(inputs)`
+  and render the returned frame. The program lives until this hook returns,
+  its promise settles or the reader presses Stop. The book defines the inputs
+  and frame layout.
+
+### Test the built examples
+
+With Node.js 22, `playwright` available to Node and its Chromium installed:
+
+```sh
+python3 -I tests/serve.py --book build/book --test
+```
+
+This starts a temporary loopback server and [checks the rendered blocks](tests/book.cjs)
+using the site's SDK and payload. Normal examples must exit successfully;
+`should_panic` expects the Rust panic hook, `no_run` only compiles, and
+`compile_fail` expects a compiler error in the example. These test flags
+don't disable the reader's Run button. Simulations are initialized and closed
+without guessing inputs or testing the renderer. The command exits nonzero
+on failure or if it finds no examples.
 
 ## Port the recipe
 

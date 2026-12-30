@@ -1,0 +1,212 @@
+/* Use the book's theme and the bundled syntax colours. */
+
+.snippet {
+    --snippet-bad: #c62828;
+    --snippet-ok: #1a7f37;
+    --pad: 1rem;
+    margin: 1em 0;
+    border: 1px solid var(--table-border-color);
+}
+.coal .snippet, .navy .snippet, .ayu .snippet {
+    --snippet-bad: #ff7b72;
+    --snippet-ok: #56d364;
+}
+.snippet > pre {
+    margin: 0;
+}
+.snippet [hidden] {
+    display: none;
+}
+
+/* The bar */
+
+.snippet-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.4rem 0.6rem;
+    font-size: 0.8em;
+    color: var(--fg);
+    background: var(--quote-bg);
+}
+.snippet button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35em;
+    margin: 0;
+    padding: 0.15em 0.7em;
+    font: inherit;
+    line-height: 1.5;
+    color: var(--fg);
+    background: var(--theme-popup-bg);
+    border: 1px solid var(--theme-popup-border);
+    border-radius: 4px;
+    cursor: pointer;
+}
+.snippet button:hover {
+    background: var(--theme-hover);
+}
+.snippet button.snippet-run {
+    font-weight: 600;
+    color: #fff;
+    background: var(--links);
+    border-color: var(--links);
+}
+.snippet button.snippet-run:hover {
+    filter: brightness(1.15);
+}
+.snippet button.snippet-stop {
+    color: var(--fg);
+    background: var(--theme-popup-bg);
+    border-color: var(--theme-popup-border);
+}
+.snippet button:disabled {
+    cursor: default;
+    opacity: 0.6;
+}
+.snippet-status {
+    color: var(--icons);
+}
+.snippet-status.snippet-ok {
+    color: var(--snippet-ok);
+}
+.snippet-status.snippet-error {
+    color: var(--snippet-bad);
+}
+.snippet button.snippet-forget {
+    margin-left: auto;
+    padding: 0;
+    color: var(--icons);
+    background: none;
+    border: 0;
+    text-decoration: underline;
+}
+
+/* Output */
+
+.snippet-output {
+    max-height: 30em;
+    overflow: auto;
+    padding: 0.7rem var(--pad);
+    border-top: 1px solid var(--table-border-color);
+}
+/* The size of the block's code: mdBook sizes `code` this way, relative to the page's text. */
+.snippet-output pre {
+    margin: 0;
+    font-family: var(--mono-font);
+    font-size: var(--code-font-size);
+}
+.snippet-printed {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+/* rustc draws under the code it quotes: its text keeps its columns and scrolls sideways. */
+.snippet-output pre.snippet-diagnostic {
+    width: max-content;
+    min-width: 100%;
+    box-sizing: border-box;
+    margin-bottom: 0.7rem;
+    padding-left: 0.6rem;
+    border-left: 3px solid var(--icons);
+}
+.snippet-output pre.snippet-error {
+    border-left-color: var(--snippet-bad);
+}
+.snippet-view:not(:empty) {
+    padding: var(--pad);
+    overflow: auto;
+}
+.snippet-ask {
+    font-size: 0.9em;
+}
+.snippet-ask strong {
+    display: block;
+}
+.snippet-ask p {
+    margin: 0.3em 0 0.7em;
+    line-height: 1.45;
+}
+.snippet-ask button {
+    margin-right: 0.5rem;
+}
+
+/* The editor: line numbers, then three layers of the same size. The reader types into a
+   textarea whose text is not drawn; the same text shows through from the paint under it. */
+
+.snippet-editor.hljs {
+    display: flex;
+    padding: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    /* font-size and --line (the line pitch) come from editor.js, from the block it stands in for */
+    font-family: var(--mono-font);
+    line-height: var(--line);
+    tab-size: 4;
+}
+.snippet-editor:focus-within {
+    box-shadow: inset 0 0 0 1px var(--links);
+}
+.snippet-gutter {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    flex: none;
+    min-width: 2ch;
+    padding: var(--pad) 0.6em var(--pad) 0.8em;
+    text-align: right;
+    color: var(--icons);
+    background: inherit;
+    border-right: 1px solid var(--table-border-color);
+    user-select: none;
+}
+.snippet-gutter > .snippet-bad {
+    font-weight: bold;
+    color: var(--snippet-bad);
+}
+.snippet-stack {
+    position: relative;
+    flex: 1 0 auto;
+    height: calc(var(--lines) * var(--line) + 2 * var(--pad));
+}
+.snippet-paint, .snippet-input {
+    box-sizing: border-box;
+    margin: 0;
+    border: 0;
+    font: inherit;
+    letter-spacing: inherit;
+    tab-size: inherit;
+    white-space: pre;
+}
+.snippet-paint {
+    width: max-content;
+    min-width: 100%;
+    padding: var(--pad);
+    pointer-events: none;
+}
+.snippet-input {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    /* no padding on the right: room for the caret after the longest line */
+    padding: var(--pad) 0 var(--pad) var(--pad);
+    overflow: hidden;
+    resize: none;
+    outline: none;
+    color: inherit;
+    background: none;
+    -webkit-text-fill-color: transparent;
+}
+.snippet-input::selection {
+    background: color-mix(in srgb, var(--links) 35%, transparent);
+    -webkit-text-fill-color: transparent;
+}
+.snippet-marks > div {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: var(--line);
+    background: color-mix(in srgb, var(--snippet-bad) 18%, transparent);
+}

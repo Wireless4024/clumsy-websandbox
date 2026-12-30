@@ -5,7 +5,8 @@ export class WebSandbox {
   #execution;
 
   /** Load a payload directory relative to the page, not the SDK installation. */
-  static async load(directory, { onProgress } = {}) {
+  static async load(directory, { onProgress, signal, cacheName, expectedId } = {}) {
+    signal?.throwIfAborted();
     if (!globalThis.crossOriginIsolated || typeof SharedArrayBuffer === "undefined") {
       throw new Error("WebSandbox requires cross-origin isolation (COOP and COEP headers)");
     }
@@ -15,12 +16,16 @@ export class WebSandbox {
     const url = new URL(directory, document.baseURI);
     if (!url.pathname.endsWith("/")) url.pathname += "/";
     const sandbox = new WebSandbox();
+    const abort = () => sandbox.#close(signal.reason);
+    signal?.addEventListener("abort", abort, { once: true });
     try {
-      await sandbox.#request({ load: url.href }, onProgress);
+      await sandbox.#request({ load: { directory: url.href, cacheName, expectedId } }, onProgress);
       return sandbox;
     } catch (error) {
       sandbox.close();
       throw error;
+    } finally {
+      signal?.removeEventListener("abort", abort);
     }
   }
 
@@ -55,9 +60,12 @@ export class WebSandbox {
     });
   }
 
-  /** Compile an unmodified Rust cdylib. The caller owns the returned Wasm bytes. */
-  compile(source) {
-    return this.#request({ source });
+  /** Compile without execution, optionally including the same bridge as run or simulation. */
+  compile(source, { mode } = {}) {
+    if (mode !== undefined && mode !== "run" && mode !== "simulation") {
+      return Promise.reject(new TypeError("Invalid program mode"));
+    }
+    return this.#request({ source, mode });
   }
 
   /** Compile and run main once. An optional consumer takes ownership of text output. */
@@ -72,7 +80,7 @@ export class WebSandbox {
 
   async #program(source, mode, onOutput) {
     if (onOutput !== undefined && typeof onOutput !== "function") throw new TypeError("Expected an output callback");
-    const { wasm, diagnostics } = await this.#request({ source, mode });
+    const { wasm, diagnostics } = await this.compile(source, { mode });
     if (!wasm) {
       if (mode === "run") return { diagnostics, code: null, stdout: "" };
       throw Object.assign(new Error("Simulation compilation failed"), { diagnostics });

@@ -31,15 +31,49 @@ async function decoder() {
   };
 }
 
-export async function load(directory, progress) {
+async function verified(response, { stored, blob }) {
+  const packed = new Uint8Array(await response.arrayBuffer());
+  if (packed.length !== stored) throw new Error(`Wrong download size: ${blob}`);
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", packed));
+  const hex = Array.from(hash, byte => byte.toString(16).padStart(2, "0")).join("");
+  if (`${hex}.zst` !== blob) throw new Error(`Wrong download hash: ${blob}`);
+  return packed;
+}
+
+// HTTP caches may skip the largest files. Cache Storage is optional and
+// never a source of trust: recheck cached bytes against the current manifest.
+async function readBlob(url, entry, cache) {
+  if (cache) {
+    try {
+      const response = await cache.match(url);
+      if (response) return await verified(response, entry);
+    } catch { /* unreadable or corrupt: replace from the network */ }
+  }
+  const packed = await verified(await get(url, cache ? { cache: "no-store" } : undefined), entry);
+  if (cache) {
+    try { await cache.put(url, new Response(packed)); } catch { /* quota is best effort */ }
+  }
+  return packed;
+}
+
+export async function load({ directory, cacheName, expectedId }, progress) {
   const response = await get(new URL("manifest.json", directory), { cache: "no-cache" });
   const manifest = await response.json();
   if (manifest.format !== 1 || manifest.target !== "wasm32-unknown-unknown") {
     throw new Error(`Unsupported payload format ${manifest.format} or target ${manifest.target}`);
   }
+  // The page can outlive a deployment. Never start a different download
+  // under the reader's approval for the version shown on that page.
+  if (expectedId !== undefined && manifest.id !== expectedId) {
+    throw new Error("The compiler payload changed. Reload the page before running this example.");
+  }
   const [unpack, bridge] = await Promise.all([
     decoder(), get(new URL("./libwebsandbox.rlib", import.meta.url)).then((r) => r.arrayBuffer()),
   ]);
+  let cache;
+  if (cacheName) {
+    try { cache = await caches.open(cacheName); } catch { /* storage disabled */ }
+  }
   const entries = [...Object.values(manifest.programs), ...Object.values(manifest.files)];
   const queue = new Map(entries.map((entry) => [entry.blob, entry])).values();
   const contents = new Map();
@@ -51,11 +85,7 @@ export async function load(directory, progress) {
     for (const entry of queue) {
       const { blob, stored } = entry;
       const url = new URL(`blobs/${blob}`, directory);
-      const packed = new Uint8Array(await (await get(url)).arrayBuffer());
-      if (packed.length !== stored) throw new Error(`Wrong download size: ${blob}`);
-      const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", packed));
-      const hex = Array.from(hash, (byte) => byte.toString(16).padStart(2, "0")).join("");
-      if (`${hex}.zst` !== blob) throw new Error(`Wrong download hash: ${blob}`);
+      const packed = await readBlob(url, entry, cache);
       contents.set(blob, unpack(packed, entry));
       loaded += stored;
       progress({ loaded, total: manifest.stored });

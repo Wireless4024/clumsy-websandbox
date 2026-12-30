@@ -37,7 +37,7 @@ fn capture() {
         // std takes the capture buffer out of TLS during formatting. A panic
         // in Display or Debug must still reach the host, not a discarded stderr.
         flush();
-        send(format!("{info}\n").as_bytes());
+        send(format!("{info}\n").as_bytes(), true);
     }));
 }
 
@@ -54,7 +54,7 @@ pub fn flush() {
         {
             let mut bytes = output.lock().unwrap();
             if !bytes.is_empty() {
-                send(&bytes);
+                send(&bytes, false);
                 bytes.clear();
             }
         }
@@ -62,13 +62,13 @@ pub fn flush() {
     }
 }
 
-fn send(bytes: &[u8]) {
+fn send(bytes: &[u8], panic: bool) {
     #[link(wasm_import_module = "websandbox")]
     unsafe extern "C" {
-        fn write(ptr: *const u8, len: usize);
+        fn write(ptr: *const u8, len: usize, panic: bool);
     }
     // SAFETY: the host reads the slice synchronously and retains no pointer.
-    unsafe { write(bytes.as_ptr(), bytes.len()) };
+    unsafe { write(bytes.as_ptr(), bytes.len(), panic) };
 }
 
 // The worker owns one instance and calls it serially. Keep the user's state in

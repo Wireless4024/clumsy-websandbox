@@ -1,32 +1,61 @@
-"""Serve the browser check, one staged SDK and one baked preset on loopback."""
+"""Serve a built book or a staged SDK and preset on loopback with browser isolation."""
 
 import argparse
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
+import threading
 import tomllib
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from mdbook import BLOB_CACHE, BLOBS, ISOLATION
 from toolchain import ROOT, SMOKE
 
 
 class Handler(SimpleHTTPRequestHandler):
     def end_headers(self):
-        self.send_header("Cross-Origin-Opener-Policy", "same-origin")
-        self.send_header("Cross-Origin-Embedder-Policy", "require-corp")
-        self.send_header("Cache-Control", "no-store")
+        for name, value in ISOLATION.items():
+            self.send_header(name, value)
+        self.send_header("Cache-Control", BLOB_CACHE if self.path.startswith(BLOBS) else "no-store")
         super().end_headers()
+
+
+def serve(site, port, label, test=False):
+    with ThreadingHTTPServer(("127.0.0.1", port), partial(Handler, directory=site)) as server:
+        url = f"http://127.0.0.1:{server.server_port}/"
+        if test:
+            thread = threading.Thread(target=server.serve_forever)
+            thread.start()
+            try:
+                return subprocess.run(["node", ROOT / "tests/book.cjs", site, url]).returncode
+            finally:
+                server.shutdown()
+                thread.join()
+        print(f"Open {url} to test {label}", flush=True)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("preset", type=Path)
-    parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument("preset", type=Path, nargs="?")
+    parser.add_argument("--book", type=Path, help="serve a site built by mdbook.py instead of a preset")
+    parser.add_argument("--test", action="store_true", help="check the book's examples in Chromium, then exit")
+    parser.add_argument("--port", type=int)
     parser.add_argument("--sdk", type=Path)
     parser.add_argument("--payload", type=Path)
     args = parser.parse_args()
+    if args.book:
+        if args.preset or args.sdk or args.payload or not (args.book / "index.html").is_file():
+            parser.error("--book takes a built site instead of preset, --sdk and --payload")
+        return serve(args.book, args.port if args.port is not None else (0 if args.test else 8000), args.book, args.test)
+    if args.test or not args.preset:
+        parser.error("supply a preset or --book SITE [--test]")
     preset = tomllib.loads(args.preset.read_text())
     sdk = args.sdk or ROOT / "build/sdk" / preset["nightly"]
     payload = args.payload or ROOT / "build/payloads" / args.preset.stem
@@ -39,13 +68,8 @@ def main():
         (site / "payload").symlink_to(payload.resolve())
         case = (args.preset.parent / preset["test"]).read_text() if "test" in preset else SMOKE
         (site / "case.rs").write_text(case)
-        with ThreadingHTTPServer(("127.0.0.1", args.port), partial(Handler, directory=site)) as server:
-            print(f"Open http://127.0.0.1:{server.server_port}/ to test {args.preset}", flush=True)
-            try:
-                server.serve_forever()
-            except KeyboardInterrupt:
-                pass
+        return serve(site, args.port if args.port is not None else 8000, args.preset)
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

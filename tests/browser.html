@@ -17,6 +17,11 @@ function check(condition, label, result) {
 let sandbox;
 try {
   let progress;
+  const stale = await WebSandbox.load("./payload/", {
+    expectedId: "a different deployment",
+    onProgress(update) { progress = update; },
+  }).catch(error => error);
+  check(!progress && /payload changed/.test(stale.message), "stale approval rejected before loading blobs");
   sandbox = await WebSandbox.load("./payload/", {
     onProgress(update) {
       progress = update;
@@ -38,9 +43,10 @@ try {
   const failed = await sandbox.run('fn main() -> Result<(), i32> { Err(7) }');
   check(failed.code === 1 && failed.stdout.includes("Error: 7"), "main returned Err", failed);
   const panic = await sandbox.run('fn main() { print!("first"); panic!("oops"); }');
-  check(panic.trap && panic.stdout.startsWith("first") && panic.stdout.includes("oops"), "panic output", panic);
+  check(panic.panicked && panic.trap && panic.stdout.startsWith("first") && panic.stdout.includes("oops"),
+        "panic output", panic);
   const trap = await sandbox.run('fn main() { println!("before"); core::arch::wasm32::unreachable(); }');
-  check(trap.code === 101 && trap.trap && trap.stdout === "before\n", "output before Wasm trap", trap);
+  check(trap.code === 101 && trap.trap && !trap.panicked && trap.stdout === "before\n", "output before Wasm trap", trap);
 
   const active = sandbox.run("fn main() { loop {} }");
   const busy = sandbox.compile("").catch((error) => error.message);

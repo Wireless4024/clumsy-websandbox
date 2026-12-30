@@ -1,0 +1,93 @@
+"""Build a standalone mdBook site with one WebSandbox SDK and baked preset."""
+
+import argparse
+from html import escape
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import tomllib
+
+ROOT = Path(__file__).resolve().parent
+ISOLATION = {
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Cross-Origin-Embedder-Policy": "require-corp",
+}
+BLOBS = "/websandbox/payload/blobs/"
+BLOB_CACHE = "public, max-age=31536000, immutable"
+
+
+def install(site, sdk, payload, manifest):
+    # Keep the adapter out of the author's source tree. Relative URLs also work
+    # for nested chapters and when the site is mounted below the origin root.
+    if not (site / "index.html").is_file():
+        sys.exit("expected mdBook's HTML renderer to produce index.html at the site root")
+    for page in site.rglob("*.html"):
+        if page == site / "print.html":
+            continue
+        html = page.read_text()
+        if "language-rust" not in html or "runnable" not in html:
+            continue
+        root = "../" * (len(page.relative_to(site).parts) - 1) + "websandbox/"
+        before, end, after = html.partition("</head>")
+        if not end:
+            sys.exit(f"{page}: expected an HTML head")
+        page.write_text(before + f'''<link rel="stylesheet" href="{root}run-snippets.css">
+<script type="module" src="{root}run-snippets.js" data-websandbox="{escape(manifest['id'])}"
+        data-size="{manifest['stored']}" data-source="{escape(manifest['source'])}"></script>
+''' + end + after)
+
+    dest = site / "websandbox"
+    dest.mkdir()
+    for name in ("editor.js", "run-snippets.js", "run-snippets.css"):
+        shutil.copyfile(ROOT / "mdbook" / name, dest / name)
+    shutil.copytree(sdk, dest / "sdk")
+    shutil.copytree(payload, dest / "payload")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("book", type=Path, help="directory containing book.toml")
+    parser.add_argument("preset", type=Path)
+    parser.add_argument("-o", "--output", type=Path, required=True, help="new site directory")
+    parser.add_argument("--sdk", type=Path)
+    parser.add_argument("--payload", type=Path)
+    parser.add_argument("--pages", action="store_true", help="write Cloudflare Pages headers and check file sizes")
+    args = parser.parse_args()
+    nightly = tomllib.loads(args.preset.read_text())["nightly"]
+    sdk = args.sdk or ROOT / "build/sdk" / nightly
+    payload = args.payload or ROOT / "build/payloads" / args.preset.stem
+    manifest = json.loads((payload / "manifest.json").read_text())
+    if manifest["nightly"] != nightly or not (sdk / "websandbox.js").is_file():
+        parser.error(f"first stage the {nightly} SDK and bake {args.preset}")
+    if args.output.exists():
+        parser.error(f"{args.output} already exists; choose a new directory")
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=args.output.parent) as tmp:
+        site = Path(tmp) / "site"
+        # Leave missing chapters missing, and never send runnable code to the
+        # remote Rust Playground. The book keeps its own theme and extra assets.
+        env = dict(os.environ, MDBOOK_BUILD__CREATE_MISSING="false",
+                   MDBOOK_OUTPUT__HTML__PLAYGROUND__RUNNABLE="false",
+                   MDBOOK_OUTPUT__HTML__PLAYGROUND__EDITABLE="false")
+        subprocess.run(["mdbook", "build", args.book, "-d", site], env=env, check=True)
+        install(site, sdk, payload, manifest)
+        if args.pages:
+            with (site / "_headers").open("x") as headers:
+                print("/*", file=headers)
+                for name, value in ISOLATION.items():
+                    print(f"  {name}: {value}", file=headers)
+                print(f"{BLOBS}*\n  Cache-Control: {BLOB_CACHE}", file=headers)
+            subprocess.run([sys.executable, "-I", "-B", ROOT / "check_pages.py", site], check=True)
+        site.rename(args.output)
+    print(f"Book ready: {args.output}")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+        sys.exit(str(error))
