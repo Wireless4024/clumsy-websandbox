@@ -62,10 +62,20 @@ and Zstandard licenses.
 
 ## Binary distribution
 
-The SDK notices do not cover a compiler or crate payload. The compiler and
-linker also use WASI SDK 34. Before distributing them, account for Rust and its
-libraries, [clif-to-wasm](https://crates.io/crates/clif-to-wasm/0.4.0)
-(Apache-2.0 WITH LLVM-exception), Wild, linked WASI runtime objects and
-the other included dependencies. A baked payload also contains compiled
-code and metadata from the selected workspace and its dependencies, including
-procedural macros. Check their licenses and notices for each distribution.
+The local archives from [release.py](release.py) carry this inventory, the
+project notice and licenses under `websandbox/licenses/host/` or
+`websandbox/licenses/browser/`. Both include the Rust build's generated
+`COPYRIGHT.html`, `COPYRIGHT-library.html` and license texts. The compiler
+inventory includes [clif-to-wasm 0.4.0](https://crates.io/crates/clif-to-wasm/0.4.0)
+(Apache-2.0 WITH LLVM-exception). The host uses the Rust toolchain's LLVM
+and `rust-lld` to link WASI procedural macros. It includes browser-kernel's
+Node runner with its license. The browser archive includes Wild's license
+files and the staged SDK notices described above.
+
+**Local candidates are not cleared for redistribution.** The SDK notices
+alone do not cover the compiler, linker or crate payload. Before publishing,
+review the actual binaries, including the CI LLVM distribution, Wild's
+dependencies and runtime objects linked from WASI SDK 34, and supply any
+additional notices. A downstream bake contains compiled code and metadata
+from the selected workspace and its dependencies, including procedural
+macros. Review those separately for every distributed payload or site.

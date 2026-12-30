@@ -5,6 +5,7 @@ The Rust build adapts rust-playground-inbrowser's build-rustc.sh (see THIRD_PART
 
 import argparse
 import hashlib
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -34,6 +35,7 @@ class Toolchain:
         self.recipe = RECIPES[nightly]
         self.pins = tomllib.loads((self.recipe / "recipe.toml").read_text())
         self.out = ROOT / "build" / nightly
+        self.receipt = self.out / "recipe-sha256.json"
         self.stage1 = self.out / "rust/build" / HOST / "stage1"
         self.std = self.stage1 / "lib/rustlib" / TARGET / "lib"
         self.sdk = self.out / Path(self.pins["wasi_sdk"]["url"]).name.removesuffix(".tar.gz")
@@ -42,6 +44,10 @@ class Toolchain:
             "rustc": self.out / "rust/build" / WASI / "stage2/bin/rustc.wasm",
             "wasm-ld": self.out / "build-wild" / WASI / "release/wild.wasm",
         }
+
+    def recipe_hashes(self):
+        return {name: sha256(self.recipe / name) for name in
+                ("recipe.toml", "bootstrap.toml", "rust.patch", "wild.patch")}
 
     def cargo(self):
         rustup = ["rustup", "which", "--toolchain", self.nightly]
@@ -54,7 +60,20 @@ class Toolchain:
     def configure(self):
         for key in ("RUSTC", "RUSTC_WRAPPER", "RUSTC_WORKSPACE_WRAPPER", "RUSTFLAGS", "CARGO_ENCODED_RUSTFLAGS"):
             os.environ.pop(key, None)
-        os.environ.update(CARGO_HOME=str(self.out / "cargo-home"), WASI_SDK_PATH=str(self.sdk))
+        os.environ["CARGO_HOME"] = str(self.out / "cargo-home")
+
+
+def sha256(path):
+    with path.open("rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
+
+
+def phase(name):
+    # The runner samples free space outside the container. Mark the active
+    # phase rather than inferring it from compiler or download logs.
+    if marker := os.environ.get("WEBSANDBOX_PHASE_FILE"):
+        Path(marker).write_text(name)
+    print(f"== {name} ==", flush=True)
 
 
 def run(*args, **kwargs):
@@ -78,16 +97,18 @@ def sources(recipe, pins, out):
 def fetch_sdk(pin, out):
     archive = out / "wasi-sdk.tar.gz"
     run("curl", "-fL", "-o", archive, pin["url"])
-    with archive.open("rb") as f:
-        if hashlib.file_digest(f, "sha256").hexdigest() != pin["sha256"]:
-            sys.exit(f"Incorrect SHA-256 for {archive}; not extracting it")
+    if sha256(archive) != pin["sha256"]:
+        sys.exit(f"Incorrect SHA-256 for {archive}; not extracting it")
     with tarfile.open(archive) as tar:
         tar.extractall(out, filter="data")
 
 
+def bootstrap_config(recipe, sdk):
+    return (recipe / "bootstrap.toml").read_text().replace("@SDK@", str(sdk))
+
+
 def build_rust(rust, recipe, sdk, jobs):
-    config = (recipe / "bootstrap.toml").read_text().replace("@SDK@", str(sdk))
-    (rust / "bootstrap.toml").write_text(config)
+    (rust / "bootstrap.toml").write_text(bootstrap_config(recipe, sdk))
     # Both invocations must give stage 1 identical flags. An explicit target
     # table does not inherit rust.rustflags.
     settings = ["-j", jobs, "--set", "rust.remap-debuginfo=true"]
@@ -170,15 +191,24 @@ def main():
     if out.exists():
         parser.error(f"{out} already exists; move it aside before rebuilding")
     cargo = tools.cargo()
+    # Capture the inputs before using them. Only a successful smoke test
+    # earns a receipt, so a partial build cannot be repacked as a candidate.
+    inputs = tools.recipe_hashes()
     out.mkdir()
+    phase("Fetch sources and WASI SDK")
     sources(tools.recipe, tools.pins, out)
     checkout(tools.kernel, "ryancbuckley/browser-kernel", tools.pins["browser_kernel"])
     fetch_sdk(tools.pins["wasi_sdk"], out)
     tools.configure()
+    os.environ["WASI_SDK_PATH"] = str(tools.sdk)
     jobs = str(args.jobs)
+    phase("Bootstrap Rust and build sysroots")
     build_rust(out / "rust", tools.recipe, tools.sdk, jobs)
+    phase("Build Wild")
     build_wild(out, cargo, tools.stage1, tools.sdk, jobs)
+    phase("Toolchain smoke test")
     smoke_test(tools.kernel, tools.programs, {STD_DIR: tools.std}, snippet_plan(), SMOKE)
+    tools.receipt.write_text(json.dumps(inputs, sort_keys=True, indent=2) + "\n")
 
 
 if __name__ == "__main__":

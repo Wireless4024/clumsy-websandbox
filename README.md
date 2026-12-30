@@ -7,6 +7,9 @@ Rust crates into a payload a host can load without Cargo. The
 a book, a Clumsy checkout or a server that executes code. The optional
 [mdBook adapter](#run-examples-in-mdbook) adds an editor and Run button.
 
+Already have a pair of local archives? [Extract them](#use-the-archives)
+instead of compiling Rust.
+
 ## Build one nightly
 
 The [first recipe](recipes/nightly-2026-12-16/recipe.toml) targets Linux
@@ -32,11 +35,146 @@ Rust libraries or procedural macros from another.
 | `rust/build/wasm32-wasip1-threads/stage2/bin/rustc.wasm` | Rust compiler with the Cranelift backend linked in |
 | `build-wild/wasm32-wasip1-threads/release/wild.wasm` | Linker, provided to the compiler as `wasm-ld` |
 | `rust/build/x86_64-unknown-linux-gnu/stage1/` | Native compiler and matching standard libraries for the host, WASI, threaded WASI and browser Wasm |
+| `recipe-sha256.json` | Hashes of the four recipe inputs, recorded only after the smoke test passes |
 
 The last step runs the Wasm compiler and linker in Node, instantiates the
 resulting module and checks that `answer(41)` returns `42`. It tests neither
 a browser nor third-party crate support. The runner is for **trusted** build
 inputs, not an isolation boundary for running other people's projects.
+
+## Build and pack a local candidate
+
+Start with the [native prerequisites](#build-one-nightly) and `zstd` on
+`PATH`. For a fresh build, run **one** command:
+
+```sh
+python3 -I release.py build nightly-2026-12-16 -j 4
+```
+
+This runs `toolchain.py` (including the Node smoke test) and then packs
+the result. Both `build/nightly-2026-12-16/` and `dist/` must be new. If
+you already have a successful build, leave its sources, installed Rust
+notices and outputs in place and skip the compiler build with:
+
+```sh
+python3 -I release.py pack nightly-2026-12-16 -j 8
+```
+
+[release.py](release.py) requires the build's `recipe-sha256.json` to match
+`recipe.toml`, `bootstrap.toml` and both patches. If the record is missing
+or the recipe changed, build a fresh toolchain. The packer also checks the
+upstream revisions, applied patches and retained Rust bootstrap configuration.
+Keep the browser-kernel checkout and Wild's lockfile and licenses unmodified.
+It stages a fresh SDK, bakes and smoke-tests `std`, then writes two archives
+to `dist/`. Both archives use Zstandard level 9. The individual browser
+payload blobs inside use level 19. Packing does not rebuild Rust or Wild.
+Use `-o` to choose a different **new** directory.
+
+`manifest.json` records the recipe, base payload ID, archive
+digests and sizes in bytes (`size` counts hard-linked files once; `stored`
+is the compressed size). `SHA256SUMS` covers the archives, manifest and
+`THIRD-PARTY-NOTICES.txt`. This is local packaging, not publication or
+[clearance to redistribute the binaries](THIRD_PARTY.md#binary-distribution).
+
+### Reference build and clean verification
+
+On Linux x86-64 with Docker, the [Dockerfile](Dockerfile) pins the Node
+image, Debian package snapshot, rustup and nightly. It uses the same
+`release.py build` command. Start from this checkout with a new output
+directory. The compiler build lives in the disposable container, not in
+an image layer or the checkout. Allow space on Docker's storage filesystem.
+
+```sh
+mkdir -p build && mkdir build/candidate
+docker build --platform linux/amd64 --target builder -t websandbox-builder .
+docker run --rm -v "$PWD/build/candidate:/out" -e JOBS=4 websandbox-builder
+docker build --platform linux/amd64 --target verifier -t websandbox-verifier .
+docker run --rm --shm-size=2g -v "$PWD/build/candidate/dist:/candidate:ro" websandbox-verifier
+```
+
+The builder defaults to four jobs. The verifier receives only the five
+output files from the builder, read-only. It fetches a separate Wild
+checkout at the recipe revision and runs the [archive test](#test-an-archive-pair)
+with mdBook 0.5.4, Playwright 1.58.2 and Chromium. Both stages need network
+access. The pins don't guarantee that upstream build artifacts stay available.
+
+### Measure a candidate on GitHub Actions
+
+Run [WebSandbox candidate](.github/workflows/candidate.yml) manually on a
+trusted revision. By default it runs both containers on one `ubuntu-24.04`
+runner and uploads **nothing**. It doesn't tag, push or publish a release.
+
+**Leave `transfer` off until [binary redistribution is cleared](THIRD_PARTY.md#binary-distribution).**
+Turning it on uploads the five files as a **publicly downloadable** Actions
+artifact with one-day retention. A separate job downloads that artifact
+by ID and runs the verifier on a fresh runner.
+
+The log shows free bytes before checkout. The [sampler](.github/candidate.py)
+starts before Docker image preparation in each job, after checkout and any
+artifact download. The log and job summary report elapsed times, archive
+sizes, and initial and minimum available bytes. The sampler counts each
+filesystem once across the workspace, temporary directories and container storage. The
+builder marks its current phase in `/out/phase` so the largest observed
+drop can be matched to a build step. One-second samples of free space and
+Linux `MemAvailable` include other runner activity and can miss short peaks;
+they aren't exact compiler memory use or a guarantee that a runner will fit.
+
+### Use the archives
+
+Use trusted inputs. A checksum checks for corruption, not who built the
+archive. From the directory containing the five files, extract into a **new**
+directory with GNU tar and `zstd`:
+
+```sh
+sha256sum --check --strict SHA256SUMS &&
+mkdir kit &&
+tar -C kit -xf websandbox-browser.tar.zst &&
+tar -C kit -xf websandbox-toolchain-linux-x86_64.tar.zst
+```
+
+The archives install disjoint files under `kit/websandbox/`. The browser
+archive alone includes the [SDK](#use-the-browser-sdk), a ready-to-serve
+`build/payloads/plain/` (compiler, linker and `std`), and the mdBook adapter.
+With Python 3.12+ and mdBook 0.5.4:
+
+```sh
+cd kit/websandbox
+python3 -I mdbook.py /path/to/book presets/plain.toml -o /path/to/new-site
+```
+
+Add the matching host archive to bake a [preset](#write-a-preset) from a
+locked workspace. Use a writable Linux x86-64 GNU directory with the same
+path restrictions as a source build. Have Node.js 22, `zstd`, a native host
+linker (`cc`), and rustup with the recipe's nightly installed. Cargo comes
+from that nightly; the native compiler, LLVM, WASI linker, sysroots and Node
+runner come from the kit. Cargo fetches workspace dependencies on first use.
+No Rust sources, full WASI SDK or compiler build cache are needed.
+
+```sh
+python3 -I bake.py /path/to/my-crates.toml --workspace /path/to/workspace
+python3 -I mdbook.py /path/to/book /path/to/my-crates.toml -o /path/to/another-site
+```
+
+The packaged recipe pins the plain payload. The baker copies its verified
+compressed blobs, adds the workspace artifacts, then checks the combined
+payload in Node. Keep `plain` for the base preset. Serve only the generated
+site, **not** the host kit. See [hosting requirements](#use-the-browser-sdk).
+
+### Test an archive pair
+
+From the source checkout, with [the browser test prerequisites](#test-the-built-examples)
+and the recipe's locked Wild workspace, run:
+
+```sh
+python3 -I tests/release.py dist --workspace build/nightly-2026-12-16/wild
+```
+
+The [test](tests/release.py) checks the checksums, extracts into a temporary
+directory, builds the plain book with the browser archive alone, then bakes
+`linker-utils` with the `paste` procedural macro. It runs both books in
+Chromium and checks that mismatched inputs are rejected. For a separate
+machine, bring the two `presets/linker-utils.*` files with the test script
+in the same relative layout and supply the pinned Wild checkout as input.
 
 ## Bake a payload
 
@@ -111,8 +249,9 @@ a browser UI, a snippet wrapper or an mdBook integration.
 
 After building the nightly and baking a preset, stage the JavaScript modules,
 Rust entry point, WASI host and Zstandard decoder. [sdk.py](sdk.py) uses the
-matching stage 1 Rust compiler, WASI SDK and Wild's copy of the Zstandard
-sources from the toolchain build. No npm install or bundler is needed.
+matching stage 1 Rust compiler and WASI SDK. Keep the toolchain's Cargo
+cache: staging verifies the cached `zstd-sys` crate against Wild's lockfile
+and extracts its decoder sources and license. No npm install or bundler is needed.
 
 ```sh
 python3 -I sdk.py nightly-2026-12-16
@@ -164,6 +303,9 @@ try {
   Progress counts compressed bytes of distinct blobs checked against the
   manifest and unpacked in a worker. Pass an `AbortSignal` as `signal` to
   cancel loading. After loading, use `stop()` or `close()` instead.
+  The packaged SDK checks `base.json` against the plain payload ID or the
+  base ID of a derived preset before downloading blobs. Keep this file with
+  the SDK, including for source builds where it contains `null` (no pin).
   Set `expectedId` to the approved manifest `id` to reject a different
   payload before loading its blobs, for example after a site update.
   By default, fetch uses the browser's HTTP cache. Set `cacheName` to a

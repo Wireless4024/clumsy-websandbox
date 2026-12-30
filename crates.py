@@ -12,7 +12,7 @@ import sys
 import tomllib
 from urllib.parse import unquote
 
-from toolchain import ROOT, TARGET
+from toolchain import HOST, ROOT, TARGET
 
 MACRO_TARGET = "wasm32-wasip1"
 SHARED_FLAGS = ["-Ctarget-cpu=generic", "-Zshare-generics=yes"]
@@ -138,7 +138,10 @@ def build_macros(tools, command, env, workspace, tmp, macros, graph):
     # pins, not the newest versions that happen to be available today.
     shutil.copyfile(workspace / "Cargo.lock", bundle / "Cargo.lock")
     crt = tools.stage1 / "lib/rustlib" / MACRO_TARGET / "lib/self-contained"
-    macro_env = dict(env, CARGO_TARGET_WASM32_WASIP1_LINKER=str(tools.sdk / "bin/wasm-ld"),
+    # rustc supplies `-flavor wasm` itself. Use stage 1's rust-lld directly,
+    # not the gcc-ld wrapper (which adds the flag) or a separate WASI SDK.
+    linker = tools.stage1 / "lib/rustlib" / HOST / "bin/rust-lld"
+    macro_env = dict(env, CARGO_TARGET_WASM32_WASIP1_LINKER=str(linker),
                      CARGO_ENCODED_RUSTFLAGS="\x1f".join([
                          "-Ztranslate-remapped-path-to-local-path=no", "-Zwasm-proc-macros",
                          "-L", str(crt), f"-Clink-arg={crt}/crt1-reactor.o"]))

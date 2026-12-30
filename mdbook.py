@@ -63,6 +63,9 @@ def main():
     manifest = json.loads((payload / "manifest.json").read_text())
     if manifest["nightly"] != nightly or not (sdk / "websandbox.js").is_file():
         parser.error(f"first stage the {nightly} SDK and bake {args.preset}")
+    base = json.loads((sdk / "base.json").read_text())
+    if (base is not None or "base" in manifest) and base != manifest.get("base", manifest["id"]):
+        parser.error("payload does not match the packaged browser SDK")
     if args.output.exists():
         parser.error(f"{args.output} already exists; choose a new directory")
     args.output.parent.mkdir(parents=True, exist_ok=True)

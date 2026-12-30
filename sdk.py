@@ -5,22 +5,28 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import tomllib
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from toolchain import RECIPES, ROOT, TARGET, Toolchain
+from toolchain import RECIPES, ROOT, TARGET, Toolchain, sha256
 
 
-def build_decoder(tools, dest):
-    # Wild already builds Zstandard. Use that exact source rather than fetching
-    # a second copy or requiring a browser with DecompressionStream("zstd").
+def build_decoder(tools, work, dest):
+    # Cargo's unpacked sources may have been edited. Take both the decoder
+    # and its license from the archive pinned by Wild's lockfile.
     lock = tomllib.loads((tools.out / "wild/Cargo.lock").read_text())
-    version, = [p["version"] for p in lock["package"] if p["name"] == "zstd-sys"]
-    sources = list(tools.out.glob(f"cargo-home/registry/src/*/zstd-sys-{version}/zstd"))
-    if len(sources) != 1:
-        sys.exit(f"expected one copy of Wild's zstd-sys {version} under {tools.out}/cargo-home")
-    zstd = sources[0]
+    package, = [p for p in lock["package"] if p["name"] == "zstd-sys"]
+    name = f"zstd-sys-{package['version']}"
+    archives = list(tools.out.glob(f"cargo-home/registry/cache/*/{name}.crate"))
+    if len(archives) != 1:
+        sys.exit(f"expected one cached {name}.crate under {tools.out}/cargo-home")
+    if sha256(archives[0]) != package["checksum"]:
+        sys.exit(f"{name}.crate does not match Wild's Cargo.lock")
+    with tarfile.open(archives[0]) as archive:
+        archive.extractall(work, filter="data")
+    zstd = work / name / "zstd"
     lib = zstd / "lib"
     common = ("debug", "entropy_common", "error_private", "fse_decompress", "xxhash", "zstd_common")
     decoder = ("huf_decompress", "zstd_ddict", "zstd_decompress", "zstd_decompress_block")
@@ -52,6 +58,9 @@ def main():
     with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
         stage = Path(tmp) / "sdk"
         (stage / "kernel").mkdir(parents=True)
+        # A source SDK is unpinned. A packaged SDK stores its plain payload ID
+        # here instead. Missing metadata must not disable the pairing check.
+        (stage / "base.json").write_text("null\n")
         for name in ("kernel.js", "fs.js", "browser-host.js", "thread-worker.js", "LICENSE"):
             shutil.copyfile(tools.kernel / name, stage / "kernel" / name)
         for name in ("websandbox.js", "compiler.js", "payload.js", "snippet.js"):
@@ -63,7 +72,7 @@ def main():
             f"--target={TARGET}", f"--remap-path-prefix={ROOT}=.", "-Ztranslate-remapped-path-to-local-path=no",
             "-o", (stage / "libwebsandbox.rlib").resolve(),
         ], cwd=ROOT, check=True)
-        build_decoder(tools, stage)
+        build_decoder(tools, Path(tmp), stage)
         stage.rename(out)
     print(f"SDK ready: {out}")
 

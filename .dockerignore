@@ -1,0 +1,27 @@
+# Only the inputs to the builder and verifier. In particular, no build trees,
+# .git directories, local Cargo registry, previous archives or scratch files.
+**
+!LICENSE-APACHE
+!LICENSE-MIT
+!NOTICE.md
+!THIRD_PARTY.md
+!bake.py
+!check_pages.py
+!crates.py
+!mdbook.py
+!release.py
+!sdk.py
+!toolchain.py
+!wasm_macros.py
+!mdbook/*.css
+!mdbook/*.js
+!presets/linker-utils.rs
+!presets/linker-utils.toml
+!recipes/
+!sdk/*.js
+!sdk/main.rs
+!tests/book.cjs
+!tests/browser.html
+!tests/release.py
+!tests/serve.py
+**/.git

@@ -57,10 +57,14 @@ async function readBlob(url, entry, cache) {
 }
 
 export async function load({ directory, cacheName, expectedId }, progress) {
-  const response = await get(new URL("manifest.json", directory), { cache: "no-cache" });
-  const manifest = await response.json();
+  const [manifest, base] = await Promise.all([
+    new URL("manifest.json", directory), new URL("./base.json", import.meta.url),
+  ].map(async url => (await get(url, { cache: "no-cache" })).json()));
   if (manifest.format !== 1 || manifest.target !== "wasm32-unknown-unknown") {
     throw new Error(`Unsupported payload format ${manifest.format} or target ${manifest.target}`);
+  }
+  if ((base !== null || manifest.base !== undefined) && base !== (manifest.base ?? manifest.id)) {
+    throw new Error("Payload does not match the packaged browser SDK");
   }
   // The page can outlive a deployment. Never start a different download
   // under the reader's approval for the version shown on that page.

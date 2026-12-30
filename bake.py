@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -16,7 +17,28 @@ from crates import build_crates
 from toolchain import RECIPES, ROOT, SMOKE, STD_DIR, TARGET, Toolchain, smoke_test, snippet_plan
 
 
-def pack(payload, tools, files, plan, jobs):
+BASE = ROOT / "build/payloads/plain"
+
+
+def payload_id(manifest):
+    return hashlib.sha256(json.dumps(manifest, sort_keys=True).encode()).hexdigest()
+
+
+def release_base(tools):
+    # Only a packaged recipe pins a base. A source build must never silently
+    # pick up an earlier bake from the output directory.
+    if "base" not in tools.pins:
+        return None
+    manifest = json.loads((BASE / "manifest.json").read_text())
+    expected = tools.pins["base"]
+    if (manifest.pop("id", None) != expected or payload_id(manifest) != expected
+            or manifest["nightly"] != tools.nightly or manifest["rust"] != tools.pins["rust"]
+            or manifest["target"] != TARGET):
+        sys.exit("browser payload does not match the packaged toolchain")
+    return manifest
+
+
+def pack(payload, tools, files, plan, jobs, base):
     blobs = payload / "blobs"
     blobs.mkdir(parents=True)
 
@@ -31,14 +53,28 @@ def pack(payload, tools, files, plan, jobs):
         return {"blob": name, "size": path.stat().st_size, "stored": stored}
 
     manifest = {"format": 1, "nightly": tools.nightly, "rust": tools.pins["rust"], "target": TARGET, **plan}
+    if base is not None:
+        manifest["base"] = tools.pins["base"]
+        for group in ("programs", "files"):
+            manifest[group] = base[group]
+            for entry in base[group].values():
+                name = entry["blob"]
+                shutil.copyfile(BASE / "blobs" / name, blobs / name)
+                with (blobs / name).open("rb") as f:
+                    if hashlib.file_digest(f, "sha256").hexdigest() + ".zst" != name:
+                        sys.exit(f"corrupt browser payload blob: {name}")
     with ThreadPoolExecutor(max_workers=jobs) as pool:
-        for group, paths in [("programs", tools.programs), ("files", files)]:
-            manifest[group] = dict(zip(paths, pool.map(compress, paths.values())))
+        def packed(paths):
+            return dict(zip(paths, pool.map(compress, paths.values())))
+
+        if base is None:
+            manifest["programs"] = packed(tools.programs)
+        manifest.setdefault("files", {}).update(packed(files))
     manifest["size"] = sum(f["size"] for group in ("programs", "files") for f in manifest[group].values())
     manifest["stored"] = sum(p.stat().st_size for p in blobs.iterdir())
-    manifest["id"] = hashlib.sha256(json.dumps(manifest, sort_keys=True).encode()).hexdigest()
+    manifest["id"] = payload_id(manifest)
     (payload / "manifest.json").write_text(json.dumps(manifest, sort_keys=True, indent=2) + "\n")
-    print(f'Packed {len(files)} files and two programs: {manifest["size"]:,} → {manifest["stored"]:,} bytes')
+    print(f'Packed {len(manifest["files"])} files and two programs: {manifest["size"]:,} → {manifest["stored"]:,} bytes')
 
 
 def verify(kernel, payload, tmp, code):
@@ -88,14 +124,17 @@ def main():
         parser.error("workspace and feature selection require packages")
     code = (args.preset.parent / preset["test"]).read_text() if "test" in preset else SMOKE
     tools = Toolchain(preset["nightly"])
-    if not tools.std.is_dir() or not all(p.is_file() for p in tools.programs.values()):
+    base = release_base(tools)
+    if base is None and (not tools.std.is_dir() or not all(p.is_file() for p in tools.programs.values())):
         parser.error(f"first build the toolchain: python3 -I toolchain.py {tools.nightly}")
     out = args.output or ROOT / "build/payloads" / args.preset.stem
     if out.exists():
         parser.error(f"{out} already exists; choose a new output directory")
 
     plan = snippet_plan()
-    files = {f"{STD_DIR}/{p.name}": p for p in tools.std.iterdir() if p.suffix in (".rlib", ".rmeta")}
+    files = {}
+    if base is None:
+        files = {f"{STD_DIR}/{p.name}": p for p in tools.std.iterdir() if p.suffix in (".rlib", ".rmeta")}
     with tempfile.TemporaryDirectory(dir=ROOT / "build") as work:
         tmp = Path(work)
         if args.workspace:
@@ -104,7 +143,7 @@ def main():
         out.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=out.parent) as stage:
             payload = Path(stage) / "payload"
-            pack(payload, tools, files, plan, args.jobs)
+            pack(payload, tools, files, plan, args.jobs, base)
             verify(tools.kernel, payload, tmp / "unpacked", code)
             payload.rename(out)
     print(f"Payload ready: {out}")

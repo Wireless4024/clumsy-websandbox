@@ -1,0 +1,56 @@
+name: WebSandbox candidate
+
+on:
+  workflow_dispatch:
+    inputs:
+      transfer:
+        description: 'Upload a public candidate for a fresh runner (requires binary redistribution clearance)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - name: Initial available bytes before checkout
+        run: df -B1 / "$GITHUB_WORKSPACE" "$RUNNER_TEMP"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build, pack and measure
+        run: python3 -I .github/candidate.py ${{ inputs.transfer && 'builder' || 'builder verifier' }}
+      - name: Transfer the candidate to a separate runner
+        if: inputs.transfer
+        id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: websandbox-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/candidate/dist/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+
+  verify:
+    needs: build
+    if: inputs.transfer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Initial available bytes before checkout
+        run: df -B1 / "$GITHUB_WORKSPACE" "$RUNNER_TEMP"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact }}
+          merge-multiple: true
+          path: build/candidate/dist
+      - name: Check the extracted pair on a fresh runner
+        run: python3 -I .github/candidate.py verifier
