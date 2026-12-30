@@ -1,3 +1,6 @@
+clumsy-websandbox modifies Wild to resolve required Wasm exports from
+archives. See THIRD_PARTY.md for the source revision and license.
+
 diff --git a/libwild/src/args/wasm.rs b/libwild/src/args/wasm.rs
 index 6591742..7ca5d8c 100644
 --- a/libwild/src/args/wasm.rs

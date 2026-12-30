@@ -1,3 +1,7 @@
+clumsy-websandbox adapts the Apache-2.0 rust-playground-inbrowser patches
+by bjorn3 and Ryan Buckley for this nightly's Cranelift and proc-macro
+bridge. See THIRD_PARTY.md for the source revisions and changes.
+
 diff --git a/Cargo.lock b/Cargo.lock
 index ff02f1ff9..43ddbbfa3 100644
 --- a/Cargo.lock

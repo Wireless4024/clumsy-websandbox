@@ -1,4 +1,7 @@
-"""Build a matched native Rust compiler, Wasm Rust compiler and Wasm linker."""
+"""Build a matched native Rust compiler, Wasm Rust compiler and Wasm linker.
+
+The Rust build adapts rust-playground-inbrowser's build-rustc.sh (see THIRD_PARTY.md).
+"""
 
 import argparse
 import hashlib
@@ -83,7 +86,6 @@ def fetch_sdk(pin, out):
 
 
 def build_rust(rust, recipe, sdk, jobs):
-    # Adapted from rust-playground-inbrowser's build-rustc.sh (see THIRD_PARTY.md).
     config = (recipe / "bootstrap.toml").read_text().replace("@SDK@", str(sdk))
     (rust / "bootstrap.toml").write_text(config)
     # Both invocations must give stage 1 identical flags. An explicit target

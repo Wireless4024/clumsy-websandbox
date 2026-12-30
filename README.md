@@ -2,8 +2,9 @@
 
 Build a Rust compiler and linker that run **as WebAssembly** and produce
 `wasm32-unknown-unknown` modules. Bake them, the standard library and optional
-Rust crates into a payload a host can load without Cargo. No book, Clumsy
-checkout or web server is needed to try it.
+Rust crates into a payload a host can load without Cargo. The
+[browser SDK](#use-the-browser-sdk) compiles and runs Rust in a tab, without
+a book, a Clumsy checkout or a server that executes code.
 
 ## Build one nightly
 
@@ -105,6 +106,85 @@ Mount the files at their guest paths, create `/work`, write the snippet to
 Read the linked module at `output`. The payload doesn't include the WASI host,
 a browser UI, a snippet wrapper or an mdBook integration.
 
+## Use the browser SDK
+
+After building the nightly and baking a preset, stage the JavaScript modules,
+Rust entry point, WASI host and Zstandard decoder. [sdk.py](sdk.py) uses the
+matching stage 1 Rust compiler, WASI SDK and Wild's copy of the Zstandard
+sources from the toolchain build. No npm install or bundler is needed.
+
+```sh
+python3 -I sdk.py nightly-2026-12-16
+python3 -I tests/serve.py presets/plain.toml
+```
+
+Open `http://127.0.0.1:8000/` to run the [browser check](tests/browser.html).
+It downloads the selected payload, exercises its `answer` export and checks
+printing, diagnostics, panics and stopping a job. Look for `PASS`. Substitute
+another baked preset to test its crates. Use `-o` with `sdk.py` for a new
+output directory; the test server accepts `--sdk`, `--payload` and `--port`.
+
+For your own page, serve `build/sdk/nightly-2026-12-16/` as `./sdk/` and a
+matching `build/payloads/<preset>/` as `./payload/`. Keep the directory
+layouts intact. Use HTTPS or loopback, serve `.js` as JavaScript and `.zst`
+as raw files, **not** with `Content-Encoding: zstd`. Serve the page and
+workers from the same origin with these headers:
+
+```text
+Cross-Origin-Opener-Policy: same-origin
+Cross-Origin-Embedder-Policy: require-corp
+```
+
+The WASI host needs cross-origin isolation, `SharedArrayBuffer`, module
+workers and `Atomics.waitAsync`. Importing [websandbox.js](sdk/websandbox.js)
+doesn't fetch the compiler. Call `load` only when the reader wants the
+download. A single compiler can run many edits.
+
+```js
+import { WebSandbox } from "./sdk/websandbox.js";
+
+const sandbox = await WebSandbox.load("./payload/", {
+  onProgress({ loaded, total }) { console.log(loaded, "of", total, "bytes"); },
+});
+try {
+  const result = await sandbox.run('fn main() { println!("Hello from Rust!"); }');
+  for (const diagnostic of result.diagnostics) console.log(diagnostic.rendered);
+  console.log(result.stdout);
+  if (result.trap) console.error(result.trap);
+} finally {
+  sandbox.close();
+}
+```
+
+- `load(directory, options?)` resolves the directory relative to the page.
+  Progress counts compressed bytes of distinct blobs checked against the
+  manifest and unpacked in a worker. Fetch uses the browser's HTTP cache;
+  the SDK doesn't install a service worker or persist preferences.
+- `compile(source)` compiles a Rust 2024 `cdylib` as written. It returns
+  `{ code, diagnostics, wasm }`: rustc's exit code, messages and a `Uint8Array`
+  you can keep and pass to `WebAssembly.instantiate`, or `null` on failure.
+- `run(source)` expects a synchronous `fn main()`. It appends a call to the
+  SDK's [entry macro](sdk/main.rs) and runs the module in a fresh worker.
+  The bridge is compiled separately so `#![forbid(unsafe_code)]` still works.
+  `code` is `null` on compilation failure, `0` on success, `1` for a failure
+  returned by `main`, or `101` with `trap` on a Wasm failure. `stdout` combines
+  the Rust print macros, including `eprintln!`, and panic messages. If a
+  formatter itself traps, Rust's capture buffer can be unavailable. The target
+  has no native console. Both calls return diagnostics with `rendered`
+  text and, where available, `level` and `spans`.
+- Only one job can use a sandbox at a time. `stop()` interrupts a compile or
+  run; await its `AbortError` before submitting the next job. `close()`
+  releases the workers and their memory. Loading errors, failures of the SDK's
+  compiler or snippet worker and calls on a busy or closed sandbox reject
+  their promises. If a guest thread fails inside the WASI host, the kernel
+  reports a compilation failure with diagnostics instead.
+
+Use trusted payloads and examples. Workers keep the page responsive, not
+safe from arbitrary code or resource exhaustion. `run` limits the snippet's
+linear memory to 1 GiB, not the compiler's memory. This target has no general
+filesystem or threads for snippets. The SDK doesn't wrap fragments, provide
+an async executor or edit a book.
+
 ## Port the recipe
 
 1. Copy `recipes/nightly-2026-12-16/` to a new dated directory. Set `rust` to
@@ -119,5 +199,14 @@ a browser UI, a snippet wrapper or an mdBook integration.
    the Rust lockfile changes in the patch in sync with its manifests.
    `bootstrap.toml` uses `@SDK@` for the local SDK path.
 4. Run the full build, then retarget a preset and exercise the new nightly's
-   Cargo graph, library artifacts and macro loading with a bake. Review
+   Cargo graph, library artifacts and macro loading with a bake. Stage the
+   matching browser SDK and run its browser check. Review
    [third-party sources and notices](THIRD_PARTY.md) before distributing binaries.
+
+## License
+
+Original clumsy-websandbox work is available under the [MIT License](LICENSE-MIT)
+or the [Apache License, Version 2.0](LICENSE-APACHE), at your option. Third-party
+material retains its own terms. Keep the [notice](NOTICE.md) and license files
+that `sdk.py` stages with the SDK. Review [payload dependencies](THIRD_PARTY.md#binary-distribution)
+separately before distributing a compiler or baked crates.

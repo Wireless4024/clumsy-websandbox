@@ -1,9 +1,11 @@
 # Third-party sources
 
-These notes cover the source recipe for `nightly-2026-12-16` and the prebaker.
-The included third-party material is used under the
-[Apache License, Version 2.0](licenses/Apache-2.0.txt). This is not a license
-grant for the rest of the repository or a binary distribution inventory.
+These notes cover the source recipe for `nightly-2026-12-16`, the prebaker and
+the browser SDK. The [license choice for original work](NOTICE.md) does not
+relicense third-party material. For upstream portions of the Rust and Wild
+patches we use the [Apache-2.0](LICENSE-APACHE) option.
+
+## Recipe and build tools
 
 - [Rust](https://github.com/rust-lang/rust/tree/2c3183f9cef74f42992e26affac98c07c2e24ac2),
   Copyright (c) The Rust Project Contributors (Apache-2.0 OR MIT), is the base
@@ -30,10 +32,38 @@ grant for the rest of the repository or a binary distribution inventory.
   changes `libwild/src/{args/wasm,platform,resolution,symbol_db}.rs` so a
   required Wasm export can pull its definition out of an archive.
 
-The build fetches [browser-kernel](https://github.com/ryancbuckley/browser-kernel/tree/a2cdcb3f69bb735ec8bb0269cd1299d85460c29e)
-(Apache-2.0) to run the smoke test without a web frontend, and
-[WASI SDK 34](https://github.com/WebAssembly/wasi-sdk/releases/tag/wasi-sdk-34).
-Before distributing compiled files, account separately for Rust and its
+## Browser runtime
+
+The toolchain fetches [browser-kernel](https://github.com/ryancbuckley/browser-kernel/tree/a2cdcb3f69bb735ec8bb0269cd1299d85460c29e)
+(Apache-2.0) for the Node smoke tests. [sdk.py](sdk.py) copies its `kernel.js`,
+`fs.js`, `browser-host.js`, `thread-worker.js` and `LICENSE` unchanged into
+the SDK's `kernel/` directory. The SDK uses this WASI host for the compiler
+and linker, not the upstream playground frontend.
+
+The SDK's [entry macro and capture code](sdk/main.rs) are built as
+`libwebsandbox.rlib` using the same Rust revision as the payload. The SDK
+uses the Apache-2.0 option for Rust standard library code included in that archive.
+
+The SDK builds `zstd.wasm` from [Zstandard 1.5.7](https://github.com/facebook/zstd/tree/v1.5.7)
+as bundled in Wild's locked [zstd-sys 2.1.2+zstd.1.5.7](https://crates.io/crates/zstd-sys/2.1.2+zstd.1.5.7).
+`build_decoder` in [sdk.py](sdk.py) lists the unmodified `zstd/lib/common`
+and `zstd/lib/decompress` sources and exports the single-frame decompressor
+and allocator functions. The build uses the BSD license option and includes
+Zstandard's license and the xxHash credit in `ZSTD-LICENSE.txt`.
+
+The decoder also links reactor startup, `abort`, `sbrk`, `dlmalloc` and
+`errno` from [wasi-libc](https://github.com/WebAssembly/wasi-libc/tree/2e6fb9d8ee0cdf9e431fbcabe8af3115de000a13)
+in [WASI SDK 34](https://github.com/WebAssembly/wasi-sdk/releases/tag/wasi-sdk-34).
+We use Apache-2.0 for wasi-libc's own code. [NOTICE.md](NOTICE.md) includes
+the dlmalloc credit and the BSD-2-Clause terms for
+[cloudlibc's errno.c](https://github.com/WebAssembly/wasi-libc/blob/2e6fb9d8ee0cdf9e431fbcabe8af3115de000a13/libc-bottom-half/cloudlibc/src/libc/errno/errno.c).
+`sdk.py` ships that notice and both project licenses alongside the kernel
+and Zstandard licenses.
+
+## Binary distribution
+
+The SDK notices do not cover a compiler or crate payload. The compiler and
+linker also use WASI SDK 34. Before distributing them, account for Rust and its
 libraries, [clif-to-wasm](https://crates.io/crates/clif-to-wasm/0.4.0)
 (Apache-2.0 WITH LLVM-exception), Wild, linked WASI runtime objects and
 the other included dependencies. A baked payload also contains compiled
