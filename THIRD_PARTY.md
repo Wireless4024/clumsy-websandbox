@@ -1,6 +1,6 @@
 # Third-party sources
 
-The following notes cover the **source recipe** for `nightly-2026-12-16`.
+These notes cover the source recipe for `nightly-2026-12-16` and the prebaker.
 The included third-party material is used under the
 [Apache License, Version 2.0](licenses/Apache-2.0.txt). This is not a license
 grant for the rest of the repository or a binary distribution inventory.
@@ -20,7 +20,11 @@ grant for the rest of the repository or a binary distribution inventory.
   adapts the configuration from that series for a relocatable SDK, locked
   dependencies and nightly-style debug settings. [toolchain.py](toolchain.py)
   adapts the build sequence and flags from `scripts/build-rustc.sh` for the
-  browser target. The upstream playground and its frontend are not included.
+  browser target. [crates.py](crates.py) and [wasm_macros.py](wasm_macros.py)
+  adapt `crates/build.py` and `crates/wasm-proc-macros.py` for selected
+  workspace libraries, Cargo unit-graph features, local macro packages and
+  manifest-based matching of host and WASI artifacts. The upstream playground
+  and its frontend are not included.
 - [Wild](https://github.com/wild-linker/wild/tree/1f1538211df2d9b0a45bfc63ef3160672b00091e)
   (Apache-2.0 OR MIT): [wild.patch](recipes/nightly-2026-12-16/wild.patch)
   changes `libwild/src/{args/wasm,platform,resolution,symbol_db}.rs` so a
@@ -32,4 +36,6 @@ The build fetches [browser-kernel](https://github.com/ryancbuckley/browser-kerne
 Before distributing compiled files, account separately for Rust and its
 libraries, [clif-to-wasm](https://crates.io/crates/clif-to-wasm/0.4.0)
 (Apache-2.0 WITH LLVM-exception), Wild, linked WASI runtime objects and
-the other included dependencies. A source patch does not ship those binaries.
+the other included dependencies. A baked payload also contains compiled
+code and metadata from the selected workspace and its dependencies, including
+procedural macros. Check their licenses and notices for each distribution.

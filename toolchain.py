@@ -14,6 +14,44 @@ ROOT = Path(__file__).resolve().parent
 HOST = "x86_64-unknown-linux-gnu"
 WASI = "wasm32-wasip1-threads"
 TARGET = "wasm32-unknown-unknown"
+RECIPES = {p.parent.name: p.parent for p in (ROOT / "recipes").glob("*/recipe.toml")}
+STD_DIR = f"/sysroot/lib/rustlib/{TARGET}/lib"
+SMOKE = '''#[unsafe(no_mangle)]
+pub extern "C" fn answer(n: u32) -> u32 {
+    format!("{n}").parse::<u32>().unwrap() + 1
+}
+'''
+
+
+class Toolchain:
+    """All consumers use the same recipe, stage 1 sysroot and Wasm programs."""
+
+    def __init__(self, nightly):
+        self.nightly = nightly
+        self.recipe = RECIPES[nightly]
+        self.pins = tomllib.loads((self.recipe / "recipe.toml").read_text())
+        self.out = ROOT / "build" / nightly
+        self.stage1 = self.out / "rust/build" / HOST / "stage1"
+        self.std = self.stage1 / "lib/rustlib" / TARGET / "lib"
+        self.sdk = self.out / Path(self.pins["wasi_sdk"]["url"]).name.removesuffix(".tar.gz")
+        self.kernel = self.out / "browser-kernel"
+        self.programs = {
+            "rustc": self.out / "rust/build" / WASI / "stage2/bin/rustc.wasm",
+            "wasm-ld": self.out / "build-wild" / WASI / "release/wild.wasm",
+        }
+
+    def cargo(self):
+        rustup = ["rustup", "which", "--toolchain", self.nightly]
+        rustc = subprocess.check_output([*rustup, "rustc"], text=True).strip()
+        version = subprocess.check_output([rustc, "-vV"], text=True).splitlines()
+        if f"host: {HOST}" not in version or f'commit-hash: {self.pins["rust"]}' not in version:
+            sys.exit("installed nightly does not match the recipe's Rust commit and Linux x86-64 host")
+        return subprocess.check_output([*rustup, "cargo"], text=True).strip()
+
+    def configure(self):
+        for key in ("RUSTC", "RUSTC_WRAPPER", "RUSTC_WORKSPACE_WRAPPER", "RUSTFLAGS", "CARGO_ENCODED_RUSTFLAGS"):
+            os.environ.pop(key, None)
+        os.environ.update(CARGO_HOME=str(self.out / "cargo-home"), WASI_SDK_PATH=str(self.sdk))
 
 
 def run(*args, **kwargs):
@@ -42,7 +80,6 @@ def fetch_sdk(pin, out):
             sys.exit(f"Incorrect SHA-256 for {archive}; not extracting it")
     with tarfile.open(archive) as tar:
         tar.extractall(out, filter="data")
-    return out / pin["url"].split("/")[-1].removesuffix(".tar.gz")
 
 
 def build_rust(rust, recipe, sdk, jobs):
@@ -74,24 +111,31 @@ def build_wild(out, cargo, stage1, sdk, jobs):
         "--target-dir", out / "build-wild", "-j", jobs, cwd=out / "wild", env=env)
 
 
-def smoke_test(out, kernel):
-    """Use the Wasm binaries, not the native bootstrap compiler or linker."""
-    rustc = out / "rust/build" / WASI / "stage2/bin/rustc.wasm"
-    linker = out / "build-wild" / WASI / "release/wild.wasm"
-    std = out / "rust/build" / HOST / "stage1/lib/rustlib" / TARGET / "lib"
-    with tempfile.TemporaryDirectory(dir=out) as tmp:
-        source = Path(tmp) / "smoke.rs"
-        source.write_text('''#[unsafe(no_mangle)]
-pub extern "C" fn answer(n: u32) -> u32 {
-    format!("{n}").parse::<u32>().unwrap() + 1
-}
-''')
-        wasm = source.with_suffix(".wasm")
-        run("node", kernel / "run.js", "--dir", f"{std}=/sysroot/lib/rustlib/{TARGET}/lib",
-            "--dir", f"{tmp}=/work", "--program", f"wasm-ld={linker}",
-            "--save", f"/work/smoke.wasm={wasm}", rustc, "/work/smoke.rs", "--edition=2024",
-            "--crate-type=cdylib", f"--target={TARGET}", "--sysroot=/sysroot", "-Zthreads=1",
-            "-Clinker=wasm-ld", "-Clinker-flavor=wasm-ld", "-o", "/work/smoke.wasm")
+def snippet_plan():
+    source, output = "/work/snippet.rs", "/work/snippet.wasm"
+    return {
+        "source": source, "output": output,
+        "args": [source, "--edition=2024", "--crate-type=cdylib", f"--target={TARGET}",
+                 "--sysroot=/sysroot", "-Zthreads=1", "-Clinker=wasm-ld", "-Clinker-flavor=wasm-ld",
+                 "-o", output],
+        "env": {"CARGO_CRATE_NAME": "snippet", "CARGO_PKG_NAME": "snippet",
+                "CARGO_PKG_VERSION": "0.0.0", "CARGO_MANIFEST_DIR": "/work"},
+    }
+
+
+def smoke_test(kernel, programs, mounts, plan, code):
+    """Exercise the same compiler inputs a host will mount for a snippet."""
+    options = []
+    for guest, host in mounts.items():
+        options += ["--dir", f"{host}={guest}"]
+    for name, value in plan["env"].items():
+        options += ["--env", f"{name}={value}"]
+    with tempfile.TemporaryDirectory(dir=ROOT / "build") as tmp:
+        (Path(tmp) / Path(plan["source"]).name).write_text(code)
+        wasm = Path(tmp) / "result.wasm"
+        run("node", kernel / "run.js", *options, "--dir", f"{tmp}=/work",
+            "--program", f'wasm-ld={programs["wasm-ld"]}', "--save", f'{plan["output"]}={wasm}',
+            programs["rustc"], *plan["args"])
         run("node", "-e", '''
 const bytes = require("node:fs").readFileSync(process.argv[1]);
 const { exports } = new WebAssembly.Instance(new WebAssembly.Module(bytes));
@@ -102,20 +146,18 @@ require("node:assert/strict").equal(exports.answer(41), 42);
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("nightly", choices=sorted(p.parent.name for p in (ROOT / "recipes").glob("*/recipe.toml")))
+    parser.add_argument("nightly", choices=sorted(RECIPES))
     parser.add_argument("-j", "--jobs", type=int, default=8)
     parser.add_argument("--check-patches", action="store_true", help="apply both patches in a temporary tree and stop")
     args = parser.parse_args()
-    recipe = ROOT / "recipes" / args.nightly
-    pins = tomllib.loads((recipe / "recipe.toml").read_text())
-    build = ROOT / "build"
-    build.mkdir(exist_ok=True)
+    tools = Toolchain(args.nightly)
+    out = tools.out
+    out.parent.mkdir(exist_ok=True)
     if args.check_patches:
-        with tempfile.TemporaryDirectory(dir=build) as tmp:
-            sources(recipe, pins, Path(tmp))
+        with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
+            sources(tools.recipe, tools.pins, Path(tmp))
         return
 
-    out = build / args.nightly
     if args.jobs < 1:
         parser.error("use a positive job count")
     # Cargo splits flags on whitespace. Bootstrap uses quoted TOML strings
@@ -125,25 +167,16 @@ def main():
             parser.error(f"unsupported character {c!r} in checkout path")
     if out.exists():
         parser.error(f"{out} already exists; move it aside before rebuilding")
-    rustup = ["rustup", "which", "--toolchain", args.nightly]
-    cargo = subprocess.check_output([*rustup, "cargo"], text=True).strip()
-    rustc = subprocess.check_output([*rustup, "rustc"], text=True).strip()
-    version = subprocess.check_output([rustc, "-vV"], text=True).splitlines()
-    if f"host: {HOST}" not in version or f'commit-hash: {pins["rust"]}' not in version:
-        parser.error("installed nightly does not match the recipe's Rust commit and Linux x86-64 host")
-
+    cargo = tools.cargo()
     out.mkdir()
-    sources(recipe, pins, out)
-    kernel = out / "browser-kernel"
-    checkout(kernel, "ryancbuckley/browser-kernel", pins["browser_kernel"])
-    sdk = fetch_sdk(pins["wasi_sdk"], out)
-    for key in ("RUSTC", "RUSTC_WRAPPER", "RUSTC_WORKSPACE_WRAPPER", "RUSTFLAGS", "CARGO_ENCODED_RUSTFLAGS"):
-        os.environ.pop(key, None)
-    os.environ.update(CARGO_HOME=str(out / "cargo-home"), WASI_SDK_PATH=str(sdk))
+    sources(tools.recipe, tools.pins, out)
+    checkout(tools.kernel, "ryancbuckley/browser-kernel", tools.pins["browser_kernel"])
+    fetch_sdk(tools.pins["wasi_sdk"], out)
+    tools.configure()
     jobs = str(args.jobs)
-    build_rust(out / "rust", recipe, sdk, jobs)
-    build_wild(out, cargo, out / "rust/build" / HOST / "stage1", sdk, jobs)
-    smoke_test(out, kernel)
+    build_rust(out / "rust", tools.recipe, tools.sdk, jobs)
+    build_wild(out, cargo, tools.stage1, tools.sdk, jobs)
+    smoke_test(tools.kernel, tools.programs, {STD_DIR: tools.std}, snippet_plan(), SMOKE)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,3 @@
+nightly = "nightly-2026-12-16"
+packages = ["linker-utils"]
+test = "linker-utils.rs"

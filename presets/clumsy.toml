@@ -1,0 +1,5 @@
+nightly = "nightly-2026-12-16"
+packages = ["clumsy-tensor", "clumsy-nn"]
+default-features = false
+features = ["clumsy-tensor/fast-cpu-compile", "clumsy-nn/fast-cpu-compile"]
+test = "clumsy.rs"
