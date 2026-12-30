@@ -13,13 +13,14 @@ function diagnostic(line) {
   return { rendered: line + "\n" };
 }
 
-async function compile(source, run) {
+async function compile(source, mode) {
   if (typeof source !== "string") throw new TypeError("Expected Rust source text");
   const { kernel, rustc, manifest } = compiler;
   const args = ["rustc", ...manifest.args, "--error-format=json"];
-  if (run) {
-    source += "\n::__websandbox::entry!(main);";
-    args.push("--extern", "__websandbox=/sdk/libwebsandbox.rlib", "-Clink-arg=--max-memory=1073741824");
+  if (mode) {
+    const entry = mode === "simulation" ? "simulation, init" : "run, main";
+    source += `\n::websandbox::entry!(${entry});`;
+    args.push("--extern", "websandbox=/sdk/libwebsandbox.rlib", "-Clink-arg=--max-memory=1073741824");
   }
   const decoder = new TextDecoder();
   let output = "";
@@ -45,22 +46,6 @@ async function compile(source, run) {
   }
 }
 
-async function execute(wasm) {
-  // Even an infinite loop must leave the compiler and the page reachable.
-  const worker = new Worker(new URL("./snippet.js", import.meta.url), { type: "module" });
-  try {
-    return await new Promise((resolve, reject) => {
-      stop = () => reject(stopped);
-      worker.onmessage = ({ data }) => resolve(data);
-      worker.onerror = (event) => reject(new Error(event.message || "Snippet worker failed"));
-      worker.onmessageerror = () => reject(new Error("Invalid snippet worker message"));
-      worker.postMessage(wasm, [wasm.buffer]);
-    });
-  } finally {
-    worker.terminate();
-  }
-}
-
 self.onmessage = async ({ data }) => {
   if (data.stop) {
     stop?.();
@@ -72,13 +57,8 @@ self.onmessage = async ({ data }) => {
       postMessage({ result: null });
       return;
     }
-    const result = await compile(data.source, data.run);
-    if (data.run) {
-      const outcome = result.wasm ? await execute(result.wasm) : { code: null, stdout: "" };
-      postMessage({ result: { diagnostics: result.diagnostics, ...outcome } });
-    } else {
-      postMessage({ result }, result.wasm ? [result.wasm.buffer] : []);
-    }
+    const result = await compile(data.source, data.mode);
+    postMessage({ result }, result.wasm ? [result.wasm.buffer] : []);
   } catch (error) {
     postMessage(error === stopped ? { stopped: true } : { error: String(error) });
   } finally {

@@ -49,9 +49,73 @@ try {
   const hello = await sandbox.run('#![forbid(unsafe_code)]\nfn main() { println!("\\u{feff}Hello 🦀"); }');
   check(hello.code === 0 && hello.stdout === "\ufeffHello 🦀\n" && hello.diagnostics.length === 0,
         "safe Rust and exact Unicode output after stop", hello);
+
+  const chunks = [];
+  let receiving = false;
+  const streamed = await sandbox.run(`#![forbid(unsafe_code)]
+fn main() {
+    print!("first");
+    websandbox::flush();
+    websandbox::flush();
+    eprintln!("\\u{feff}second 🦀");
+}`, {
+    async onOutput(text) {
+      if (receiving) throw new Error("overlapping output");
+      receiving = true;
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      chunks.push(text);
+      receiving = false;
+    },
+  });
+  check(streamed.code === 0 && streamed.stdout === "" && chunks.length === 2 &&
+        chunks[0] === "first" && chunks[1] === "\ufeffsecond 🦀\n", "explicit flush and final drain", streamed);
+
+  const live = await sandbox.run('fn main() { print!("ready"); websandbox::flush(); loop {} }', {
+    onOutput(text) { if (text === "ready") sandbox.stop(); },
+  }).catch((error) => error.name);
+  check(live === "AbortError", "live output can stop a running program");
+
+  const logs = [];
+  const simulation = await sandbox.simulation(`#![forbid(unsafe_code)]
+fn init() -> impl FnMut(&[f64]) -> [f64; 2] {
+    let mut x = 0.0;
+    print!("init");
+    move |input| {
+        x += input[0];
+        print!("{x}");
+        [x, x * input[1]]
+    }
+}`, { onOutput(text) { logs.push(text); } });
+  const controls = new Float64Array([0.5, 3]);
+  const pending = simulation.step(controls);
+  controls[0] = 100;
+  const overlap = await simulation.step().catch((error) => error.message);
+  const first = await pending;
+  const occupied = await sandbox.compile("").catch((error) => error.message);
+  const next = await simulation.step([1, -2]);
+  check(/busy/.test(overlap) && /busy/.test(occupied) && controls[0] === 100 &&
+        first instanceof Float64Array && first.join() === "0.5,1.5" && next.join() === "1.5,-3" &&
+        logs.join() === "init,0.5,1.5", "state, frame ownership, control changes and separate logs");
+  const fault = await simulation.step().catch((error) => error);
+  const closed = await simulation.step([1, 2]).catch((error) => error.message);
+  check(fault.trap && logs.at(-1).includes("panicked") && /closed/.test(closed), "trap ends simulation");
+
+  const failure = new Error("consumer failed");
+  const rejected = await sandbox.run('fn main() { println!("hello"); }', {
+    async onOutput() { throw failure; },
+  }).catch((error) => error);
+  check(rejected === failure, "output consumer rejection releases the worker");
+
+  const empty = await sandbox.simulation('fn init() -> impl FnMut(&[f64]) -> Vec<f64> { |x| x.to_vec() }');
+  const zero = await empty.step();
+  empty.close();
+  check(zero instanceof Float64Array && zero.length === 0, "empty frame and explicit close");
+  const missing = await sandbox.simulation("fn main() {}").catch((error) => error);
+  check(missing.diagnostics.some((d) => d.level === "error"), "simulation diagnostics after reuse");
   report.textContent += "\nPASS";
 } catch (error) {
   report.textContent += `\nFAIL: ${error}`;
+  for (const diagnostic of error.diagnostics ?? []) report.textContent += `\n${diagnostic.rendered}`;
   throw error;
 } finally {
   sandbox?.close();

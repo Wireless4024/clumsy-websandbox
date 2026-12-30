@@ -2,6 +2,7 @@
 export class WebSandbox {
   #worker;
   #pending;
+  #execution;
 
   /** Load a payload directory relative to the page, not the SDK installation. */
   static async load(directory, { onProgress } = {}) {
@@ -39,7 +40,7 @@ export class WebSandbox {
         return;
       }
       this.#pending = null;
-      if (data.stopped) pending.reject(new DOMException("Stopped", "AbortError"));
+      if (pending.stopped || data.stopped) pending.reject(new DOMException("Stopped", "AbortError"));
       else if (data.error) pending.reject(new Error(data.error));
       else pending.resolve(data.result);
     };
@@ -47,7 +48,7 @@ export class WebSandbox {
 
   async #request(message, onProgress) {
     if (!this.#worker) throw new Error("WebSandbox is closed");
-    if (this.#pending) throw new Error("WebSandbox is busy");
+    if (this.#pending || this.#execution) throw new Error("WebSandbox is busy");
     this.#worker.postMessage(message);
     return new Promise((resolve, reject) => {
       this.#pending = { resolve, reject, onProgress };
@@ -56,17 +57,57 @@ export class WebSandbox {
 
   /** Compile an unmodified Rust cdylib. The caller owns the returned Wasm bytes. */
   compile(source) {
-    return this.#request({ source, run: false });
+    return this.#request({ source });
   }
 
-  /** Compile a Rust program with fn main() and run it in a fresh worker. */
-  run(source) {
-    return this.#request({ source, run: true });
+  /** Compile and run main once. An optional consumer takes ownership of text output. */
+  run(source, { onOutput } = {}) {
+    return this.#program(source, "run", onOutput);
   }
 
-  /** Interrupt the current compile or run. Wait for its rejection before reusing the sandbox. */
+  /** Initialize one Rust closure and keep its worker alive between step calls. */
+  simulation(source, { onOutput } = {}) {
+    return this.#program(source, "simulation", onOutput);
+  }
+
+  async #program(source, mode, onOutput) {
+    if (onOutput !== undefined && typeof onOutput !== "function") throw new TypeError("Expected an output callback");
+    const { wasm, diagnostics } = await this.#request({ source, mode });
+    if (!wasm) {
+      if (mode === "run") return { diagnostics, code: null, stdout: "" };
+      throw Object.assign(new Error("Simulation compilation failed"), { diagnostics });
+    }
+
+    const execution = this.#execution = new Execution(onOutput, () => { this.#execution = null; });
+    const initial = await execution.start(wasm);
+    if (mode === "run") {
+      execution.close();
+      return { diagnostics, ...initial };
+    }
+    function check(result) {
+      if (result.trap) {
+        execution.close();
+        throw Object.assign(new Error(result.stdout || result.trap), { diagnostics, ...result });
+      }
+      return result.frame;
+    }
+    check(initial);
+    return {
+      diagnostics,
+      async step(input = []) { return check(await execution.step(input)); },
+      close() { execution.close(); },
+    };
+  }
+
+  /** Interrupt compilation, a run or an entire simulation, including an idle one. */
   stop() {
-    if (this.#pending) this.#worker.postMessage({ stop: true });
+    this.#execution?.close();
+    if (this.#pending) {
+      // A successful compile may already be in transit. Drain its reply but
+      // don't start a new execution worker after the caller has stopped it.
+      this.#pending.stopped = true;
+      this.#worker.postMessage({ stop: true });
+    }
   }
 
   /** Release the compiler, its filesystem and any active workers. */
@@ -75,9 +116,75 @@ export class WebSandbox {
   }
 
   #close(reason) {
+    this.#execution?.close(reason);
     this.#worker?.terminate();
     this.#worker = null;
     this.#pending?.reject(reason);
     this.#pending = null;
+  }
+}
+
+// The page owns both workers. Transfer the module once, then exchange frames
+// directly with its instance without routing them through the compiler.
+class Execution {
+  #worker;
+  #release;
+  #pending;
+  #ack;
+
+  constructor(onOutput, release) {
+    this.#release = release;
+    if (onOutput) this.#ack = new Int32Array(new SharedArrayBuffer(4));
+    const worker = this.#worker = new Worker(new URL("./snippet.js", import.meta.url), { type: "module" });
+    worker.onerror = (event) => this.close(new Error(event.message || "Snippet worker failed"));
+    worker.onmessageerror = () => this.close(new Error("Invalid snippet worker message"));
+    worker.onmessage = async ({ data }) => {
+      if (!this.#pending) return;
+      if (data.output !== undefined) {
+        try {
+          await onOutput(data.output);
+          Atomics.store(this.#ack, 0, 1);
+          Atomics.notify(this.#ack, 0);
+        } catch (error) {
+          this.close(error);
+        }
+        return;
+      }
+      this.#pending.resolve(data);
+      this.#pending = null;
+    };
+  }
+
+  start(wasm) {
+    return this.#request({ wasm, ack: this.#ack }, wasm.buffer);
+  }
+
+  step(values) {
+    if (!Array.isArray(values) && !(values instanceof Float64Array)) throw new TypeError("Expected numeric inputs");
+    // Snapshot only the supplied view, never detach the caller's buffer.
+    const input = new Float64Array(values);
+    return this.#request({ input }, input.buffer);
+  }
+
+  #request(message, buffer) {
+    if (!this.#worker) throw new Error("Simulation is closed");
+    if (this.#pending) throw new Error("Simulation is busy");
+    return new Promise((resolve, reject) => {
+      this.#pending = { resolve, reject };
+      try {
+        this.#worker.postMessage(message, [buffer]);
+      } catch (error) {
+        this.close(error);
+      }
+    });
+  }
+
+  close(reason = new DOMException("Stopped", "AbortError")) {
+    if (!this.#worker) return;
+    this.#worker.terminate();
+    this.#worker = null;
+    this.#pending?.reject(reason);
+    this.#pending = null;
+    this.#release();
   }
 }

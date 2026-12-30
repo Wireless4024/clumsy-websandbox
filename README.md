@@ -120,9 +120,12 @@ python3 -I tests/serve.py presets/plain.toml
 
 Open `http://127.0.0.1:8000/` to run the [browser check](tests/browser.html).
 It downloads the selected payload, exercises its `answer` export and checks
-printing, diagnostics, panics and stopping a job. Look for `PASS`. Substitute
-another baked preset to test its crates. Use `-o` with `sdk.py` for a new
-output directory; the test server accepts `--sdk`, `--payload` and `--port`.
+printing, streaming, interactive steps, diagnostics, panics and cancellation.
+Look for `PASS`. Substitute another baked preset to test its crates. Use
+`-o` with `sdk.py` for a new output directory; the test server accepts
+`--sdk`, `--payload` and `--port`.
+Run `node tests/output.mjs` to exercise a delayed output notification without
+building a toolchain.
 
 For your own page, serve `build/sdk/nightly-2026-12-16/` as `./sdk/` and a
 matching `build/payloads/<preset>/` as `./payload/`. Keep the directory
@@ -163,27 +166,100 @@ try {
 - `compile(source)` compiles a Rust 2024 `cdylib` as written. It returns
   `{ code, diagnostics, wasm }`: rustc's exit code, messages and a `Uint8Array`
   you can keep and pass to `WebAssembly.instantiate`, or `null` on failure.
-- `run(source)` expects a synchronous `fn main()`. It appends a call to the
+- `run(source, options?)` expects a synchronous `fn main()`. It appends the
   SDK's [entry macro](sdk/main.rs) and runs the module in a fresh worker.
   The bridge is compiled separately so `#![forbid(unsafe_code)]` still works.
   `code` is `null` on compilation failure, `0` on success, `1` for a failure
   returned by `main`, or `101` with `trap` on a Wasm failure. `stdout` combines
-  the Rust print macros, including `eprintln!`, and panic messages. If a
-  formatter itself traps, Rust's capture buffer can be unavailable. The target
-  has no native console. Both calls return diagnostics with `rendered`
-  text and, where available, `level` and `spans`.
-- Only one job can use a sandbox at a time. `stop()` interrupts a compile or
-  run; await its `AbortError` before submitting the next job. `close()`
-  releases the workers and their memory. Loading errors, failures of the SDK's
-  compiler or snippet worker and calls on a busy or closed sandbox reject
-  their promises. If a guest thread fails inside the WASI host, the kernel
-  reports a compilation failure with diagnostics instead.
+  the Rust print macros, including `eprintln!`, and panic messages unless
+  [streaming](#live-output) is enabled. If a formatter itself traps, Rust's
+  capture buffer can be unavailable. The target has no native console.
+  Diagnostics include `rendered` text and, where available, `level` and `spans`.
+- `simulation(source, options?)` keeps one [interactive program](#interactive-steps)
+  alive between calls. Both `run` and `simulation` use the `websandbox` crate
+  name for the SDK bridge. `compile` doesn't inject the bridge.
+- Only one job can use a sandbox at a time. `stop()` ends a simulation, even
+  between steps, or interrupts a compile or run. Await the pending call's
+  `AbortError` before submitting the next job. `close()` releases the workers
+  and their memory. Loading errors, failures of the SDK's compiler or snippet
+  worker and calls on a busy or closed sandbox reject their promises. If a
+  guest thread fails inside the WASI host, the kernel reports a compilation
+  failure with diagnostics instead.
 
 Use trusted payloads and examples. Workers keep the page responsive, not
-safe from arbitrary code or resource exhaustion. `run` limits the snippet's
-linear memory to 1 GiB, not the compiler's memory. This target has no general
-filesystem or threads for snippets. The SDK doesn't wrap fragments, provide
-an async executor or edit a book.
+safe from arbitrary code or resource exhaustion. `run` and `simulation` limit
+the program's linear memory to 1 GiB, not the compiler's memory. This target
+has no general filesystem or threads for snippets. The SDK doesn't wrap
+fragments, provide an async executor or edit a book.
+
+### Live output
+
+Pass `onOutput(text)` to receive text during execution. Rust calls
+`websandbox::flush()` to deliver buffered output. Printing a newline alone
+doesn't flush. The SDK also flushes at return, on a trap and after each step.
+
+```js
+await sandbox.run(`fn main() {
+    for i in 1..=3 {
+        println!("progress: {i}/3");
+        websandbox::flush();
+    }
+}`, { onOutput(text) { console.log(text); } });
+```
+
+Chunks are text, not necessarily whole lines. Only the execution worker waits
+for the callback or its promise before continuing. Throwing or rejecting ends
+the job and rejects the pending call. With a callback the SDK doesn't keep a
+second copy of the stream: `run` returns an empty `stdout`.
+
+### Interactive steps
+
+Use `simulation` when controls should affect the next calculation, not just
+the display. Rust's `init` runs once and returns a closure that owns the state.
+The page decides when to advance and what each number means.
+
+```js
+const sim = await sandbox.simulation(`
+fn init() -> impl FnMut(&[f64]) -> [f64; 1] {
+    let mut position = 0.0;
+    move |input| {
+        position += input[0];
+        [position]
+    }
+}`, { onOutput(text) { console.log(text); } });
+try {
+  console.log(await sim.step([2]));    // Float64Array [2]
+  console.log(await sim.step([-0.5])); // Float64Array [1.5]
+} finally {
+  sim.close(); // release this instance, keeping the sandbox available
+}
+```
+
+`step` snapshots a number array or `Float64Array` (default empty). The closure
+receives `&[f64]` and returns a value implementing `AsRef<[f64]>`, such as an
+array or `Vec<f64>`. Each frame is copied out of Wasm and transferred to the
+page as an independent `Float64Array`. Await each step before starting the
+next; overlapping calls reject rather than queue. Use `onOutput` for text
+logs, which aren't part of the frame.
+
+`sim.diagnostics` holds compiler messages. Failed compilation rejects with
+`error.diagnostics` instead of returning a session. A Wasm trap closes the
+simulation and rejects the pending call with `trap`, `stdout` and `diagnostics`.
+`sim.close()` cancels a pending step and releases the sandbox.
+
+### Check file sizes for Cloudflare Pages
+
+Run [check_pages.py](check_pages.py) on the final site directory before
+uploading it. To check the SDK and a payload before assembling the site:
+
+```sh
+python3 -I check_pages.py build/sdk/nightly-2026-12-16 build/payloads/clumsy
+```
+
+The [25 MiB limit](https://developers.cloudflare.com/pages/platform/limits/#file-size)
+applies to each file as uploaded, not the total payload or the decoded files.
+The check lists oversized files and exits nonzero on a violation or read error.
+It doesn't split files or impose a limit on builds for other hosts.
 
 ## Port the recipe
 
