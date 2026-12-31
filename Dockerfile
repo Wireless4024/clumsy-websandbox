@@ -49,4 +49,4 @@ COPY mdbook/ mdbook/
 COPY tests/book.cjs tests/browser.html tests/serve.py tests/
 COPY *.py LICENSE-APACHE LICENSE-MIT NOTICE.md THIRD_PARTY.md ./
 ENV JOBS=4
-CMD ["sh", "-c", "exec python3 -I -B release.py build \"$NIGHTLY\" -j \"$JOBS\" -o /out/dist"]
+CMD ["sh", "-c", "dpkg-query -W libc6-dev:amd64 && exec python3 -I -B release.py build \"$NIGHTLY\" -j \"$JOBS\" -o /out/dist"]

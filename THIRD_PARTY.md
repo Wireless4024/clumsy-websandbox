@@ -122,13 +122,15 @@ and its use are covered by the GNU Lesser General Public License, version
 in `glibc/LGPL-2.1.txt`, not the glibc shared libraries. The `libc.a` in the
 WASI sysroot is wasi-libc.
 
-Native links include glibc startup objects and can pull `atexit` from
-`libc_nonshared.a`. Check the release builder's libc development package
-against the actual link inputs. For example, glibc 2.39 grants specific
-compiled-code permissions in [start.S](https://github.com/bminor/glibc/blob/glibc-2.39/sysdeps/x86_64/start.S)
-and [atexit.c](https://github.com/bminor/glibc/blob/glibc-2.39/stdlib/atexit.c).
-`Scrt1.o` also contains [ABI and initialization data](https://github.com/bminor/glibc/blob/glibc-2.39/csu/Makefile#L144-L146);
-the permission in `start.S` applies to that file, not the whole object.
+Check the startup inputs in the pack log against the builder's `libc6-dev`.
+In [Debian glibc 2.41-12+deb13u6](https://sources.debian.org/src/glibc/2.41-12%2Bdeb13u6/),
+the x86-64 startup assembly, ABI and ISA notes and all four members of
+`libc_nonshared.a` have specific compiled-link permissions. Those permissions
+do not cover every part of the [composite startup objects](https://github.com/bminor/glibc/blob/glibc-2.41/csu/Makefile#L181-L194).
+Check whether the final executables retain the `_IO_stdin_used` ABI marker
+from [init.c](https://github.com/bminor/glibc/blob/glibc-2.41/csu/init.c)
+or the `_dl_relocate_static_pie` stub from [static-reloc.c](https://github.com/bminor/glibc/blob/glibc-2.41/csu/static-reloc.c).
+Those two files carry LGPL terms without the additional permission.
 The link audit covers what the kit ships, not libraries the OS may load for
 its own services such as diagnostic backtraces.
 

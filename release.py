@@ -61,10 +61,11 @@ def audit_elf(path, tools):
     # A clean NEEDED list doesn't rule out static libstdc++, libsupc++ or
     # GCC startup objects. Require the selected inputs from this exact link.
     match = re.search(r"Build ID: ([0-9a-f]+)", info)
-    if not match or not (trace := tools.clang / "links" / match[1]).is_file():
+    if not match or not (trace := tools.clang / "links" / f"{match[1]}.json").is_file():
         sys.exit(f"{path}: missing native link trace")
+    link = json.loads(trace.read_text())
     inputs = set()
-    for line in trace.read_text().splitlines():
+    for line in link["inputs"]:
         # LLD prints archive(member) only for members actually pulled in.
         source = line.rsplit("(", 1)[0] if line.endswith(")") else line
         source = Path(os.path.normpath(source))
@@ -78,19 +79,42 @@ def audit_elf(path, tools):
     if missing := required - inputs:
         sys.exit(f"{path}: missing LLVM runtime inputs: {sorted(map(str, missing))}")
     runtimes = sorted(p.name for p in inputs if p.name.endswith(".a") and not p.name.startswith(("libLLVM", "liblld")))
+    defined = audit_symbols(path)
     print(f"Native {path.name} ({match[1]}): {sorted(needed)}; compiler-rt CRT; archives {runtimes}")
+    for name, record in link["startup"].items():
+        print(f"  glibc input {name}; file SHA-256 {record['sha256']}")
+        if "symbols" not in record:
+            continue
+        # Stripped helpers can lack .symtab. Only an explicit discard by
+        # LLD proves removal; an absent output symbol alone proves nothing.
+        for symbol in ("_IO_stdin_used", "_dl_relocate_static_pie"):
+            origin = record["symbols"].get(symbol)
+            if origin is None:
+                print(f"    {symbol}: not defined by {name}")
+                continue
+            if origin["discarded"]:
+                status = "discarded by LLD"
+            else:
+                status = defined.get(symbol, "retention unknown (no output definition or discard record)")
+            print(f"    {symbol} ({name}:{origin['section']}): {status}")
 
 
 def audit_symbols(path):
     # Check the archives too: std's rlibs and native libunwind are shipped
     # directly. Look at symbols, not compiler version strings or gcc-ld paths.
     gcc = re.compile(rb"\bcrtstuff\.c\b|__gcclibcxx_demangle_callback|__gnu_cxx|@(?:GLIBCXX|GCC|CXXABI)_\d")
+    defined = {}
     with subprocess.Popen(["readelf", "-Ws", path], stdout=subprocess.PIPE) as reader:
         for line in reader.stdout:
             if match := gcc.search(line):
                 sys.exit(f"{path}: GNU runtime symbol: {match[0].decode()}")
+            if line.endswith((b" _IO_stdin_used\n", b" _dl_relocate_static_pie\n")):
+                fields = line.decode().split()
+                if len(fields) == 8 and fields[6].isdigit():
+                    defined[fields[7]] = f"retained at 0x{fields[1]} ({fields[2]} bytes, section {fields[6]})"
         if reader.wait():
             sys.exit(f"{path}: cannot inspect native symbols")
+    return defined
 
 
 def audit_native(tools):
@@ -108,11 +132,10 @@ def audit_native(tools):
                 magic = f.read(8)
             if magic.startswith(b"\x7fELF"):
                 audit_elf(path, tools)
-            elif magic != b"!<arch>\n":
-                continue
-            elif path.suffix != ".rlib" and path.name != "libunwind.a":
-                sys.exit(f"{path}: unexpected native archive")
-            audit_symbols(path)
+            elif magic == b"!<arch>\n":
+                if path.suffix != ".rlib" and path.name != "libunwind.a":
+                    sys.exit(f"{path}: unexpected native archive")
+                audit_symbols(path)
 
 
 def host_files(tools, recipe):
@@ -168,8 +191,9 @@ def archive(path, files, jobs):
     if zstd.returncode:
         sys.exit(f"zstd failed packing {path.name}: exit {zstd.returncode}")
     stored = path.stat().st_size
-    print(f"{path.name}: {size:,} → {stored:,} bytes")
-    return {"size": size, "stored": stored, "sha256": sha256(path)}
+    digest = sha256(path)
+    print(f"{path.name}: {size:,} → {stored:,} bytes; SHA-256 {digest}")
+    return {"size": size, "stored": stored, "sha256": digest}
 
 
 def pack(tools, work, jobs):

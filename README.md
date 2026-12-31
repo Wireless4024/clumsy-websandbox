@@ -39,7 +39,7 @@ Rust libraries or procedural macros from another.
 | `rust/build/wasm32-wasip1-threads/stage2/bin/rustc.wasm` | Rust compiler with the Cranelift backend linked in |
 | `build-wild/wasm32-wasip1-threads/release/wild.wasm` | Linker, provided to the compiler as `wasm-ld` |
 | `rust/build/x86_64-unknown-linux-gnu/stage1/` | Native compiler and matching standard libraries for the host, WASI, threaded WASI and browser Wasm |
-| `clang/links/` | Native LLD input traces keyed by ELF build ID, used for packing only |
+| `clang/links/` | Native LLD inputs and startup section evidence keyed by ELF build ID, used for packing only |
 | `recipe-sha256.json` | Hashes of the build inputs, recorded only after the smoke test passes |
 
 The last step runs the Wasm compiler and linker in Node, instantiates the
@@ -77,6 +77,14 @@ the build linker's trace of objects and archive members. It requires LLVM
 startup objects, rejects GNU runtime inputs and checks for GCC runtime symbols
 in the binaries and native archives. These checks cover the kit, not the
 build tools or code in workspaces you bake later.
+
+For the [glibc review](THIRD_PARTY.md#host-toolchain), keep the build log.
+The reference builder prints its `libc6-dev` version. For each native ELF,
+the packer reports the selected startup objects and nonshared archive members,
+with SHA-256 of each input file (the whole archive for a member). It checks
+the two startup definitions that need separate review against LLD's discarded
+sections and the final ELF symbols. A stripped symbol table alone cannot
+establish removal. Match the archive hashes in the log to `SHA256SUMS`.
 
 It stages a fresh SDK, bakes and smoke-tests `std`, then writes two archives
 to `dist/`. Both archives use Zstandard level 9. The individual browser
