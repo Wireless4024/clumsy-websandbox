@@ -156,11 +156,11 @@ for Rust and its dependencies, wasi-libc, LLVM Support and runtimes, and
 Symbolic. The extracts identify their upstream revisions and paths.
 Headers are grouped by source with whitespace normalized.
 
-**Local builds are not cleared for redistribution.** Every candidate carries
-the recipe's `pending` checks. Review the exact archives, native link inputs,
-notices and source attachments before recording a pair in `[reviewed]` in
-`notices.toml`. Only the [finalized release](README.md#prepare-a-reviewed-release)
-resolves those checks. Do not clear them for other builds of the same recipe.
+**Local builds are not cleared for redistribution.** The [release workflow](README.md#prepare-a-reviewed-release)
+can reuse the recipe's binary review only when both kits match the reviewed
+contents, including native link evidence, dependencies, notices and source
+attachments. A matching source revision alone is not enough. Review changes
+to those inputs or results before updating the affected review records.
 
 ### Additional baked crates
 

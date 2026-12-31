@@ -9,7 +9,7 @@ a book, a Clumsy checkout or a server that executes code. The optional
 
 With a [release or local archives](#use-the-archives), skip the compiler
 build. Maintainers can [prepare a reviewed release](#prepare-a-reviewed-release)
-without repacking either archive.
+from `main` with a single GitHub Actions dispatch.
 
 ## Build one nightly
 
@@ -94,8 +94,8 @@ Use `-o` to choose a different **new** directory.
 
 `manifest.json` records the recipe, base payload ID, archive
 digests and sizes in bytes (`size` counts hard-linked files once; `stored`
-is the compressed size), each kit's notice file digests and pending review
-items. `SHA256SUMS` covers both archives, the manifest and the standalone
+is the compressed size), each kit's notice digests, native link evidence and
+pending review. `SHA256SUMS` covers both archives, the manifest and the standalone
 `THIRD-PARTY-NOTICES.txt`. This is local packaging, not publication or
 [clearance to redistribute the binaries](THIRD_PARTY.md#binary-distribution).
 
@@ -131,10 +131,9 @@ access. The pins don't guarantee that upstream build artifacts stay available.
 ### Measure a candidate on GitHub Actions
 
 Run [WebSandbox release](.github/workflows/candidate.yml) manually with the
-default `build` operation and no draft ID. It builds, packs and verifies on
-one `ubuntu-24.04` runner, **without uploading anything**. This measures a
-new build, not the files selected for publication. Keep a local build and
-its log for the binary review.
+default `build` operation and no tag. It builds, packs, verifies and compares
+the kits with the binary review on one `ubuntu-24.04` runner **without uploading
+anything**. This measures a new candidate, not the files selected for publication.
 
 The build and verification jobs log free bytes before checkout. The
 [sampler](.github/candidate.py) starts before Docker image preparation,
@@ -148,70 +147,60 @@ they aren't exact compiler memory use or a guarantee that a runner will fit.
 
 ### Prepare a reviewed release
 
-Start with the five files from **one** [verified build](#reference-build-and-clean-verification).
-Complete the [binary review](THIRD_PARTY.md#binary-distribution) for those
-bytes. The nightly's [notice inventory](recipes/nightly-2026-12-16/notices.toml)
-pins the source commit, proposed tag and original and final manifest
-SHA-256 values in `[reviewed]`. A new build of the same
-commit can have different hashes. It does not inherit clearance.
+The [binary review](THIRD_PARTY.md#binary-distribution) follows what ships,
+not a tag or a particular tarball timestamp. To check a local reference build
+without modifying or uploading it, run:
 
 ```sh
-python3 -I release.py prepare nightly-2026-12-16 build/candidate/dist -o dist
+python3 -I release.py review nightly-2026-12-16 build/candidate/dist
 ```
 
-`prepare` works offline. It copies the reviewed archives and notice attachment
-unchanged to a **new** directory. Only `manifest.json` and `SHA256SUMS` change.
-The release manifest records the original manifest digest, resolved review,
-source commit and tag, with an empty `redistribution_pending` list. The review
-notice inside the kits applies to local candidates; keep it intact.
+`review` checks the five files, including the recipe and notice inventory,
+and compares both archives with [review.toml](recipes/nightly-2026-12-16/review.toml).
+It hashes the actual files by directory, including paths, types, modes and
+hard-link targets. The outer compression, timestamps and member order can
+vary. The plain payload ID and the builder's per-ELF link results must match
+too, including selected runtime archives, glibc input hashes and startup
+symbol evidence. Keep the build log. The check assumes trusted builder output;
+it can't reconstruct a link trace from a downloaded executable.
 
-For a new pair, review the candidate before updating `[reviewed]`. Leave out
-`manifest_sha256` initially: `prepare` reports the expected final digest and
-stops without installing output. Review the metadata change, pin the digest,
-then run `prepare` with the completed record. Keep the workflow's `NIGHTLY`
-and the Dockerfile's verifier inputs on the same recipe.
+If a check fails, inspect the reported recipe, files, directories or native
+links against the previous reviewed build. Review the differences and their
+distribution obligations before changing the affected entries. Don't copy
+digests from a failing run as approval. A missing binary review blocks
+publication. `python3 -I tests/promotion.py` exercises the comparison and
+[draft checks](.github/draft.py) offline with fixtures and simulated GitHub responses.
 
-Run `python3 -I tests/promotion.py dist` for an offline check of the five
-files and the [draft checks](.github/draft.py) with simulated GitHub responses.
+**Only with approval to publish**, dispatch [WebSandbox release](.github/workflows/candidate.yml)
+from `main` with `operation=publish` and an unused `tag` of the form
+`vMAJOR.MINOR.PATCH`. No manual upload or existing draft is needed.
 
-**Staging uploads files to GitHub.** Only after approval, create an unpublished
-draft targeting the **build commit**, not the later workflow commit. Use an
-unused tag. For example:
-
-```sh
-repo=Wireless4024/clumsy-websandbox
-python3 -I tests/promotion.py dist &&
-gh release create v0.1.0 --repo "$repo" --draft --target 3dde9c813a2e7865153e8e5adcfc4917dc818b9b \
-  --title 'WebSandbox v0.1.0' \
-  --notes 'Rust nightly-2026-12-16. Linux x86-64 GNU prebaker and browser SDK. Keep both license directories; see THIRD-PARTY-NOTICES.txt.' \
-  dist/websandbox-toolchain-linux-x86_64.tar.zst dist/websandbox-browser.tar.zst \
-  dist/manifest.json dist/THIRD-PARTY-NOTICES.txt dist/SHA256SUMS
-gh api "repos/$repo/releases" --jq '.[] | select(.draft) | [.id, .tag_name, .target_commitish]'
-```
-
-From `main`, dispatch [WebSandbox release](.github/workflows/candidate.yml)
-with `operation=verify` and the numeric `draft_id`. The fresh runner checks
-the tag, commit, five asset identities, pinned manifest, notices and checksums
-before running the [archive test](#test-an-archive-pair) in the verifier
-container. It neither rebuilds the pair nor uploads an Actions artifact.
-
-**Publication is a separate decision.** Only with approval, dispatch
-`operation=publish` for that ID. This repeats verification. A dependent job
-rechecks the draft text, tag, target and asset IDs, sizes and digests before
-publishing that draft. Keep the draft and tag untouched throughout: the final
-GitHub read and update are not atomic. If publication is interrupted, inspect
-the release and tag before doing anything else.
+1. Actions builds once at the dispatch commit with the pinned Dockerfile.
+   Only a match reuses the review. The workflow records the tag, source commit
+   and review file's SHA-256 in `manifest.json`, clears `redistribution_pending`
+   and writes `SHA256SUMS`. It stages those two files, the unchanged archives
+   and the notice in a new unpublished draft targeting that commit.
+2. After checking GitHub's sizes and digests against the build, a fresh runner
+   downloads the five assets by ID, authenticates them against the build
+   snapshot and runs the [archive test](#test-an-archive-pair). No rebuild,
+   repacking or public Actions artifact is involved in verification.
+3. Only after verification succeeds does Actions recheck the draft text, tag,
+   target, asset IDs, sizes and digests and publish that draft. It stops if
+   `main` moved or the tag already exists. Keep the draft and tag untouched:
+   the final GitHub read and update are not atomic. If interrupted, inspect
+   the release and tag before taking any further action. A new run won't
+   replace an existing draft.
 
 ### Use the archives
 
-After publication, pin a version rather than `latest`. For example, download
-the five v0.1.0 assets into a new directory and check the checksum file against
-the reviewed value:
+After publication, pin a version rather than `latest`. Set `TAG` to the
+published tag and `SUMS_SHA256` to the SHA-256 of `SHA256SUMS` recorded in
+the trusted release run and release notes. Download into a new directory:
 
 ```sh
-gh release download v0.1.0 --repo Wireless4024/clumsy-websandbox --dir downloads &&
+gh release download "${TAG:?}" --repo Wireless4024/clumsy-websandbox --dir downloads &&
 cd downloads &&
-echo '530c8d9ea9814d391759341c246d1802c7746b788f666df1059fb5595631ea45  SHA256SUMS' | sha256sum --check --strict
+printf '%s  SHA256SUMS\n' "${SUMS_SHA256:?}" | sha256sum --check --strict
 ```
 
 Use trusted inputs. A checksum checks for corruption, not who built the
@@ -636,8 +625,9 @@ on failure or if it finds no examples.
    and file-level notices before updating the recipe's `notices/` texts
    and `notices.toml` digests. Check the builder's glibc startup objects
    against the native link traces. Review changed features, exceptions and
-   source obligations, not just license names. Keep unresolved checks in
-   `pending`. Do not carry clearance from another recipe forward.
+   source obligations, not just license names. Remove the copied `review.toml`;
+   record a new [binary review](#prepare-a-reviewed-release) for the new kits.
+   Keep the workflow and Dockerfile on the same nightly.
 5. Retarget a preset and exercise the new nightly's Cargo graph, library
    artifacts and macro loading with a bake. Stage the matching browser SDK
    and run its browser check.

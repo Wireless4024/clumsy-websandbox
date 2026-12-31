@@ -4,12 +4,12 @@ on:
   workflow_dispatch:
     inputs:
       operation:
-        description: 'Build without uploading, verify a draft, or verify and publish it'
+        description: 'Build and test without uploading, or build, verify on a fresh runner and publish'
         type: choice
-        options: [build, verify, publish]
+        options: [build, publish]
         default: build
-      draft_id:
-        description: 'Numeric GitHub release ID for verify or publish only'
+      tag:
+        description: 'Unused vMAJOR.MINOR.PATCH tag (publish only, from main)'
         type: string
 
 permissions:
@@ -17,18 +17,21 @@ permissions:
 
 env:
   NIGHTLY: nightly-2026-12-16
-  DRAFT_ID: ${{ inputs.draft_id }}
+  OPERATION: ${{ inputs.operation }}
+  RELEASE_TAG: ${{ inputs.tag }}
 
 concurrency:
-  group: websandbox-${{ inputs.draft_id || 'build' }}
+  group: websandbox-${{ inputs.operation }}
   cancel-in-progress: false
 
 jobs:
-  build:
-    if: inputs.operation == 'build' && !inputs.draft_id
+  dry-run:
+    if: inputs.operation != 'publish' || github.ref != 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
+      - name: Require build without a tag or publish from main
+        run: test "$OPERATION" = build && test -z "$RELEASE_TAG"
       - name: Initial available bytes before checkout
         run: df -B1 / "$GITHUB_WORKSPACE" "$RUNNER_TEMP"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -36,12 +39,41 @@ jobs:
           persist-credentials: false
       - name: Build, pack and measure
         run: python3 -I .github/candidate.py builder verifier
+      - name: Compare both kits with the reviewed contents
+        run: python3 -I release.py review "$NIGHTLY" build/candidate/dist
+
+  build:
+    if: inputs.operation == 'publish' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: write
+    outputs:
+      draft_id: ${{ steps.stage.outputs.draft_id }}
+      snapshot: ${{ steps.stage.outputs.snapshot }}
+    steps:
+      - name: Initial available bytes before checkout
+        run: df -B1 / "$GITHUB_WORKSPACE" "$RUNNER_TEMP"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Require the current main commit and an unused tag before building
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I .github/draft.py check
+      - name: Build and pack once at the dispatch SHA
+        run: python3 -I .github/candidate.py builder
+      - name: Compare with the binary review and stage the matching build
+        id: stage
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I .github/draft.py stage
 
   verify:
-    if: github.ref == 'refs/heads/main' && (inputs.operation == 'verify' || inputs.operation == 'publish')
+    needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    # Unpublished drafts require push access. Only the fetch step receives
+    # Unpublished drafts require push access. Only the GitHub steps receive
     # GH_TOKEN; neither checkout credentials nor the token go into Docker.
     permissions:
       contents: write
@@ -53,17 +85,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Authenticate the reviewed files from this draft
+      - name: Authenticate the staged files against the build snapshot
         id: fetch
         env:
           GH_TOKEN: ${{ github.token }}
+          DRAFT_ID: ${{ needs.build.outputs.draft_id }}
+          STAGED: ${{ needs.build.outputs.snapshot }}
         run: python3 -I .github/draft.py fetch
       - name: Check the extracted pair on a fresh runner
         run: python3 -I .github/candidate.py verifier
 
   publish:
-    if: github.ref == 'refs/heads/main' && inputs.operation == 'publish'
-    needs: verify
+    needs: [build, verify]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -75,5 +108,6 @@ jobs:
       - name: Recheck and publish the verified draft by ID
         env:
           GH_TOKEN: ${{ github.token }}
+          DRAFT_ID: ${{ needs.build.outputs.draft_id }}
           VERIFIED: ${{ needs.verify.outputs.snapshot }}
         run: python3 -I .github/draft.py publish

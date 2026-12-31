@@ -1,16 +1,5 @@
 # Reviewed input and notice SHA-256 values, not a grant of rights. See THIRD_PARTY.md.
-# Every new build needs its own review, even with identical recipe inputs.
-pending = [
-    "Review the final binary pair and its notices for redistribution.",
-]
-
-# One reviewed pair, not blanket clearance for this recipe. Both manifests
-# bind the two archive hashes and the standalone notice. See README.md.
-[reviewed]
-tag = "v0.1.0"
-source_commit = "3dde9c813a2e7865153e8e5adcfc4917dc818b9b"
-candidate_manifest_sha256 = "3feaf0ebd82a857246a72b970dc36bb4b05b14794b6aacc99a28b6c16d846bb9"
-manifest_sha256 = "cae6791759b3c16cec3503d5eae6fda5d73d7ee775761ffa13348be097c8ea58"
+# The finished kits and native link evidence are checked against review.toml.
 
 [recipe]
 "toolchain.py" = "0f1fae964f0d4f204f99f5dee007247ca73b34623bb178e6108578d3cd85c2cb"

@@ -1,4 +1,4 @@
-"""Build, pack or finalize a reviewed WebSandbox pair locally. Never upload it."""
+"""Build, pack or compare a WebSandbox pair with the recipe's binary review."""
 
 import argparse
 import hashlib
@@ -6,11 +6,11 @@ import json
 import os
 from pathlib import Path
 import re
-import shutil
 import subprocess
 import sys
 import tarfile
 import tempfile
+import tomllib
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import notices
@@ -21,6 +21,7 @@ HOST_KIT = "websandbox-toolchain-linux-x86_64.tar.zst"
 BROWSER_KIT = "websandbox-browser.tar.zst"
 NOTICE = "THIRD-PARTY-NOTICES.txt"
 ASSETS = (HOST_KIT, BROWSER_KIT, NOTICE, "manifest.json", "SHA256SUMS")
+PENDING = ["Check both kits against the reviewed contents before redistribution."]
 
 
 def check_recipe(tools):
@@ -88,6 +89,7 @@ def audit_elf(path, tools):
     runtimes = sorted(p.name for p in inputs if p.name.endswith(".a") and not p.name.startswith(("libLLVM", "liblld")))
     defined = audit_symbols(path)
     print(f"Native {path.name} ({match[1]}): {sorted(needed)}; compiler-rt CRT; archives {runtimes}")
+    markers = {}
     for name, record in link["startup"].items():
         print(f"  glibc input {name}; file SHA-256 {record['sha256']}")
         if "symbols" not in record:
@@ -97,13 +99,16 @@ def audit_elf(path, tools):
         for symbol in ("_IO_stdin_used", "_dl_relocate_static_pie"):
             origin = record["symbols"].get(symbol)
             if origin is None:
-                print(f"    {symbol}: not defined by {name}")
-                continue
-            if origin["discarded"]:
-                status = "discarded by LLD"
+                status = "not defined"
+            elif origin["discarded"]:
+                status = f"{origin['section']}: discarded by LLD"
             else:
                 status = defined.get(symbol, "retention unknown (no output definition or discard record)")
-            print(f"    {symbol} ({name}:{origin['section']}): {status}")
+            markers[f"{name}:{symbol}"] = status
+            print(f"    {symbol} ({name}): {status}")
+    return {"build_id": match[1], "needed": sorted(needed), "archives": runtimes,
+            "startup": {name: record["sha256"] for name, record in link["startup"].items()},
+            "markers": markers}
 
 
 def audit_symbols(path):
@@ -126,8 +131,10 @@ def audit_symbols(path):
 
 def audit_native(tools):
     seen = set()
+    native = {}
     for root in native_paths(tools):
-        for path in root.rglob("*") if root.is_dir() else [root]:
+        # Select the same name for hard-linked gcc-ld wrappers on every filesystem.
+        for path in sorted(root.rglob("*")) if root.is_dir() else [root]:
             if not path.is_file():
                 continue
             stat = path.stat()
@@ -138,11 +145,14 @@ def audit_native(tools):
             with path.open("rb") as f:
                 magic = f.read(8)
             if magic.startswith(b"\x7fELF"):
-                audit_elf(path, tools)
+                if path.name in native:
+                    sys.exit(f"ambiguous native executable: {path.name}")
+                native[path.name] = audit_elf(path, tools)
             elif magic == b"!<arch>\n":
                 if path.suffix != ".rlib" and path.name != "libunwind.a":
                     sys.exit(f"{path}: unexpected native archive")
                 audit_symbols(path)
+    return native
 
 
 def host_files(tools, recipe):
@@ -206,7 +216,7 @@ def archive(path, files, jobs):
 def pack(tools, work, jobs):
     phase("Stage SDK and bake plain Rust")
     inputs = check_recipe(tools)
-    audit_native(tools)
+    native = audit_native(tools)
     base, browser = browser_files(tools, work, jobs)
     phase("Package archives")
     recipe = work / "recipe.toml"
@@ -223,10 +233,9 @@ def pack(tools, work, jobs):
         assets[name] = archive(dist / name, [*files, (licenses, f"licenses/{kind}")], jobs)
         assets[name]["notices"] = hashes[kind]
     write_metadata(dist, {
-        "format": 1, "nightly": tools.nightly, "host": HOST, "target": TARGET,
+        "format": 2, "nightly": tools.nightly, "host": HOST, "target": TARGET,
         "recipe": tools.pins, "base": base, "archives": assets,
-        "recipe_sha256": inputs,
-        "redistribution_pending": notices.inventory(tools)["pending"],
+        "recipe_sha256": inputs, "native": native, "redistribution_pending": PENDING,
     })
     return dist
 
@@ -247,103 +256,128 @@ def checksum_bytes(hashes):
 
 def write_metadata(dist, manifest):
     data = (json.dumps(manifest, sort_keys=True, indent=2) + "\n").encode()
-    digest = hashlib.sha256(data).hexdigest()
+    hashes = file_hashes(manifest, hashlib.sha256(data).hexdigest())
+    sums = checksum_bytes(hashes)
     (dist / "manifest.json").write_bytes(data)
-    (dist / "SHA256SUMS").write_bytes(checksum_bytes(file_hashes(manifest, digest)))
-    return digest
+    (dist / "SHA256SUMS").write_bytes(sums)
+    return hashes | {"SHA256SUMS": hashlib.sha256(sums).hexdigest()}
 
 
-class ReviewedPair:
-    """The recipe owner pins both sides of the candidate → release metadata change."""
+def contents(path, kind):
+    """Fingerprint what tar installs, not the compressor, member order or mtimes."""
+    directories = {}
+    licenses = {}
+    size = 0
+    prefix = f"licenses/{kind}/"
+    with subprocess.Popen(["zstd", "-qdc", path], stdout=subprocess.PIPE) as reader:
+        with tarfile.open(fileobj=reader.stdout, mode="r|") as tar:
+            for member in tar:
+                name = member.name.removeprefix("websandbox/")
+                if name == member.name or any(part in ("", ".", "..") for part in name.split("/")):
+                    sys.exit(f"{path.name}: unexpected path {member.name}")
+                folder, _, leaf = name.rpartition("/")
+                entries = directories.setdefault(folder or ".", {})
+                if leaf in entries:
+                    sys.exit(f"{path.name}: duplicate member {name}")
+                if member.isfile():
+                    digest = hashlib.file_digest(tar.extractfile(member), "sha256").hexdigest()
+                    entries[leaf] = ["file", member.mode, digest]
+                    if name.startswith(prefix):
+                        licenses[name[len(prefix):]] = digest
+                elif member.isdir():
+                    entries[leaf] = ["directory", member.mode]
+                elif member.islnk():
+                    entries[leaf] = ["hardlink", member.mode, member.linkname]
+                else:
+                    sys.exit(f"{path.name}: unexpected link or special file {name}")
+                size += member.size
+        # Let zstd finish checking the frame even when tar stopped at its end marker.
+        if reader.stdout.read().strip(b"\0") or reader.wait():
+            sys.exit(f"{path.name}: invalid compressed archive")
+    groups = {folder: hashlib.sha256(json.dumps(entries, sort_keys=True).encode()).hexdigest()
+              for folder, entries in directories.items()}
+    return groups, licenses, size
 
-    def __init__(self, tools):
-        self.tools = tools
-        self.inventory = notices.inventory(tools)
-        if "reviewed" not in self.inventory:
-            sys.exit(f"{tools.nightly}: no reviewed pair")
-        record = self.inventory["reviewed"]
-        self.release = {key: record[key] for key in ("tag", "source_commit", "candidate_manifest_sha256")}
-        self.release["resolved"] = self.inventory["pending"]
-        self.final_digest = record.get("manifest_sha256")
 
-    def check(self, dist, *, finalized):
-        # A different build can supply perfectly consistent checksums of its own.
-        # Authenticate the manifest before trusting anything it describes.
-        raw = (dist / "manifest.json").read_bytes()
-        digest = hashlib.sha256(raw).hexdigest()
-        if digest != (self.final_digest if finalized else self.release["candidate_manifest_sha256"]):
-            sys.exit("manifest does not match the reviewed pair")
-        manifest = json.loads(raw)
-        if (manifest["nightly"] != self.tools.nightly or manifest["recipe"] != self.tools.pins
-                or manifest["recipe_sha256"] != self.inventory["recipe"]):
-            sys.exit("reviewed pair does not match the current recipe")
-        if finalized:
-            if manifest["redistribution_pending"] != [] or manifest.get("release") != self.release:
-                sys.exit("missing or mismatched redistribution clearance")
-        elif "release" in manifest or manifest["redistribution_pending"] != self.release["resolved"]:
-            sys.exit("candidate review requirements changed")
-        hashes = file_hashes(manifest, digest)
-        sums = checksum_bytes(hashes)
-        if (dist / "SHA256SUMS").read_bytes() != sums:
-            sys.exit("SHA256SUMS does not cover the reviewed files")
-        hashes["SHA256SUMS"] = hashlib.sha256(sums).hexdigest()
-        for kind, name in (("host", HOST_KIT), ("browser", BROWSER_KIT)):
-            entry = manifest["archives"][name]
-            pins = self.inventory["common"] | self.inventory[kind]
-            if not pins.items() <= entry["notices"].items():
-                sys.exit(f"{kind} notice inventory changed")
-            if (dist / name).stat().st_size != entry["stored"] or sha256(dist / name) != hashes[name]:
-                sys.exit(f"{name}: does not match the reviewed archive")
-        if sha256(dist / NOTICE) != hashes[NOTICE]:
-            sys.exit("notice attachment does not match the reviewed pair")
-        return manifest, hashes
+def review(tools, dist):
+    """Check fresh builder output against an independent, checked-in baseline."""
+    if {p.name for p in dist.iterdir()} != set(ASSETS):
+        sys.exit("expected just the five candidate files")
+    inventory = notices.inventory(tools)
+    raw = (dist / "manifest.json").read_bytes()
+    manifest = json.loads(raw)
+    if (manifest["format"] != 2 or manifest["nightly"] != tools.nightly or manifest["recipe"] != tools.pins
+            or manifest["recipe_sha256"] != inventory["recipe"] or manifest["host"] != HOST
+            or manifest["target"] != TARGET or set(manifest["archives"]) != {HOST_KIT, BROWSER_KIT}
+            or manifest["redistribution_pending"] != PENDING or "release" in manifest):
+        sys.exit("expected a fresh candidate for the reviewed recipe")
+    hashes = file_hashes(manifest, hashlib.sha256(raw).hexdigest())
+    if (dist / "SHA256SUMS").read_bytes() != checksum_bytes(hashes) or sha256(dist / NOTICE) != hashes[NOTICE]:
+        sys.exit("candidate checksums or notice attachment do not match the manifest")
 
-    def prepare(self, source, work):
-        if {p.name for p in source.iterdir()} != set(ASSETS):
-            sys.exit("expected just the five candidate files")
-        # Check the copies, not just the originals. Never edit the retained set.
-        dist = work / "dist"
-        dist.mkdir()
-        for name in ASSETS:
-            shutil.copyfile(source / name, dist / name)
-        manifest, _ = self.check(dist, finalized=False)
-        digest = write_metadata(dist, manifest | {"release": self.release, "redistribution_pending": []})
-        if digest != self.final_digest:
-            sys.exit(f'review the finalized manifest before staging; manifest_sha256 = "{digest}"')
-        return dist
+    baseline = tools.recipe / "review.toml"
+    if not baseline.is_file():
+        sys.exit(f"{tools.nightly}: no binary review; expected {baseline}")
+    record = baseline.read_bytes()
+    approved = tomllib.loads(record.decode())
+    changes = []
+
+    def compare(section, actual):
+        expected = approved[section]
+        for key in sorted(actual.keys() | expected.keys()):
+            if key not in actual or key not in expected or actual[key] != expected[key]:
+                changes.append(f"{section}: {key} = {json.dumps(actual.get(key), sort_keys=True)}")
+
+    if manifest["base"] != approved["base"]:
+        changes.append(f"plain payload: {manifest['base']}")
+    compare("native", manifest["native"])
+    for kind, name in (("host", HOST_KIT), ("browser", BROWSER_KIT)):
+        path = dist / name
+        entry = manifest["archives"][name]
+        if path.stat().st_size != entry["stored"] or sha256(path) != hashes[name]:
+            sys.exit(f"{name}: does not match the candidate manifest")
+        groups, licenses, size = contents(path, kind)
+        if size != entry["size"] or licenses != entry["notices"]:
+            sys.exit(f"{name}: unpacked size or notices do not match the candidate manifest")
+        if not (inventory["common"] | inventory[kind]).items() <= licenses.items():
+            sys.exit(f"{kind} notice inventory changed")
+        compare(kind, groups)
+    if changes:
+        sys.exit(f"Review changed contents against {baseline}:\n" + "\n".join(changes))
+    print(f"Both kits match {baseline}")
+    return manifest, hashlib.sha256(record).hexdigest()
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    for name, help_text in (("build", "build and pack a fresh toolchain"), ("pack", "pack an existing build"),
-                            ("prepare", "finalize a reviewed candidate without rebuilding")):
+    for name, help_text in (("build", "build and pack a fresh toolchain"), ("pack", "pack an existing build")):
         command = commands.add_parser(name, help=help_text)
         command.add_argument("nightly", choices=sorted(RECIPES))
         command.add_argument("-o", "--output", type=Path, default=ROOT / "dist", help="new directory (default: dist)")
-        if name == "prepare":
-            command.add_argument("candidate", type=Path, help="directory containing the five original files")
-        else:
-            command.add_argument("-j", "--jobs", default=8, type=int)
+        command.add_argument("-j", "--jobs", default=8, type=int)
+    command = commands.add_parser("review", help="compare a local candidate without modifying it")
+    command.add_argument("nightly", choices=sorted(RECIPES))
+    command.add_argument("candidate", type=Path)
     args = parser.parse_args()
-    if args.command != "prepare" and args.jobs < 1:
+    tools = Toolchain(args.nightly)
+    if args.command == "review":
+        review(tools, args.candidate)
+        return
+    if args.jobs < 1:
         parser.error("jobs must be positive")
     if args.output.exists():
         parser.error(f"{args.output} already exists; choose a new directory")
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    tools = Toolchain(args.nightly)
     with tempfile.TemporaryDirectory(dir=args.output.parent) as tmp:
-        if args.command == "prepare":
-            ReviewedPair(tools).prepare(args.candidate, Path(tmp)).rename(args.output)
-        else:
-            if args.command == "build":
-                run(sys.executable, "-I", "-B", ROOT / "toolchain.py", args.nightly, "-j", str(args.jobs))
-            pack(tools, Path(tmp), args.jobs).rename(args.output)
+        if args.command == "build":
+            run(sys.executable, "-I", "-B", ROOT / "toolchain.py", args.nightly, "-j", str(args.jobs))
+        pack(tools, Path(tmp), args.jobs).rename(args.output)
     print(f"Local files ready: {args.output}")
 
 
 if __name__ == "__main__":
     try:
         main()
-    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+    except (OSError, ValueError, tarfile.TarError, subprocess.CalledProcessError) as error:
         sys.exit(str(error))

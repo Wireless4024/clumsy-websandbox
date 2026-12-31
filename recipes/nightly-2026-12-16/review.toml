@@ -1,0 +1,114 @@
+# Review reference: candidate manifest 3feaf0ebd82a857246a72b970dc36bb4b05b14794b6aacc99a28b6c16d846bb9
+# plus the distribution policy text in THIRD_PARTY.md, both combined notices and SDK notices.json.
+# Binary review for this recipe. See THIRD_PARTY.md and release.py review.
+# Base is the plain payload ID. Each directory digest covers its immediate
+# entries (names, types, modes, file SHA-256 or hard-link target).
+base = "54a4382f92917c83084729abe1af28991729a6954ee51e7253494714f19e99aa"
+
+[host]
+"." = "f6c621af5894006d4a20784cfacb2b2f4878569aa5f87e6c2bcc079b47e7e978"
+"build/nightly-2026-12-16/browser-kernel" = "80dc86df2cdb0c32f5270ae47695b4597dd5932353e4011eceec81eaa5d7b5ae"
+"build/nightly-2026-12-16/rust/build/x86_64-unknown-linux-gnu/stage1/bin" = "7241aa794a73be68dfa649abe66e1d9e7886ae8208d82b366973cebde7be390f"
+"build/nightly-2026-12-16/rust/build/x86_64-unknown-linux-gnu/stage1/lib" = "c033b8f959d6b9ecb90a4584710e0768740b318b1c1ea25b8c4feccda1a53bd7"
+"build/nightly-2026-12-16/rust/build/x86_64-unknown-linux-gnu/stage1/lib/rustlib" = "a7c140c8dbf0db92ad56ae016ab6cfa6108561066684a99a50ee04b7dcf43905"
+"build/nightly-2026-12-16/rust/build/x86_64-unknown-linux-gnu/stage1/lib/rustlib/wasm32-unknown-unknown" = "6eefc51cc0bea427475cdb20eb1b71029e1a85cee73b07d81eaf78e141355177"
+"build/nightly-2026-12-16/rust/build/x86_64-unknown-linux-gnu/stage1/lib/rustlib/wasm32-unknown-unknown/lib" = "39d5212a49c47a67f0ce0396471c1655c2d3de56b742a18ae7a2176933412c71"
+"build/nightly-2026-12-16/rust/build/x86_64-unknown-linux-gnu/stage1/lib/rustlib/wasm32-wasip1" = "6eefc51cc0bea427475cdb20eb1b71029e1a85cee73b07d81eaf78e141355177"
+"build/nightly-2026-12-16/rust/build/x86_64-unknown-linux-gnu/stage1/lib/rustlib/wasm32-wasip1/lib" = "8de980b61ccd8ba4926a48565e2a6ccf89eb74df4bf064b86f75a75e036ed214"
+"build/nightly-2026-12-16/rust/build/x86_64-unknown-linux-gnu/stage1/lib/rustlib/wasm32-wasip1/lib/self-contained" = "eef32402cb4cb3fb6c3af6ecc2ba85bbddafb5319eb68dfe724e545f6c4a82eb"
+"build/nightly-2026-12-16/rust/build/x86_64-unknown-linux-gnu/stage1/lib/rustlib/x86_64-unknown-linux-gnu" = "0cbd6e8da957872c3ad3158cf03b4f472c68c5dd74c383a8b726f367277bf70c"
+"build/nightly-2026-12-16/rust/build/x86_64-unknown-linux-gnu/stage1/lib/rustlib/x86_64-unknown-linux-gnu/bin" = "e5e10b8e0bd4855cd8cad77644bf43cf8878e8eaecab431f7e6ef5958cf531a1"
+"build/nightly-2026-12-16/rust/build/x86_64-unknown-linux-gnu/stage1/lib/rustlib/x86_64-unknown-linux-gnu/bin/gcc-ld" = "3fc30cc69bc26c709d25bc8e1f56df56f96fc3cf2aa9db22b053ac2ef990dcb9"
+"build/nightly-2026-12-16/rust/build/x86_64-unknown-linux-gnu/stage1/lib/rustlib/x86_64-unknown-linux-gnu/lib" = "f8fa38a6335bc57594f70c24da321d9d2aa7388490104a20091cd99876c2f432"
+"licenses" = "3fce7bc6c672276cc0c4748c9cbddba17ca7348a6a1b486d54bdc152343ba564"
+"licenses/host" = "037321ba8a16b26b4b4a90706d05e3ac4d72e9be4cfccbf4982b6e19ba903573"
+"licenses/host/browser-kernel" = "04868e220243cbc46c1a6d01edea94cb55b36322d52bbac2b6687bb7aa03b741"
+"licenses/host/clang" = "99f4a04452d182a7dbd8c40bb504bd4a6b6dc1aff49555694a9ccd92fc85007b"
+"licenses/host/glibc" = "1377be69086c88099271a1dd641c2f0d3c9eb191a4340a953f1998ade0d3f40b"
+"licenses/host/libcxx" = "fa347eeba4c9243769707689445b4295afefec0aefb59227b2fb5dac8b7e0f28"
+"licenses/host/libcxxabi" = "8402be29936428046dd252465933deb66fd93ee608910ea49e244662cb859033"
+"licenses/host/lld" = "d9119c573a262729a88bfb761b82c6bd382021e6e68d7a9f7cc6457412c15c88"
+"licenses/host/llvm" = "dff5c8b11dcb025f1841100726c7cc0470c6e10e5af9aefaad8c9f9bfc02d1ae"
+"licenses/host/llvm/include" = "3f9d5093fe2be6842e7f67b0d8bf550984511d93a215819b3bc010d81483d342"
+"licenses/host/llvm/include/llvm" = "668de6ac1d727fa00e528a74ea8b7bc21bda054b978c0f796cafaa277f139619"
+"licenses/host/llvm/include/llvm/Support" = "83ebb213429916cb69cbc02fc6571a6c0e7fb528d5b5a0cefb31da7e92753671"
+"licenses/host/llvm/lib" = "668de6ac1d727fa00e528a74ea8b7bc21bda054b978c0f796cafaa277f139619"
+"licenses/host/llvm/lib/Support" = "1a93075a473192d090ad9f98c2a25a5d5a9da3ccd90c5a8f4803263ed90e20a2"
+"licenses/host/llvm/lib/Support/BLAKE3" = "530f276bcf1f709737e2da0b5cfff45daa2b3fad968eabcb904b79af7ec6f6f7"
+"licenses/host/rust" = "550b0560f7c2ed3f6d9b81311428e8768a1155ac15fdc59b12f7265a3c6ee281"
+"licenses/host/rust/library" = "b66a5989482033bc265b5a1484507c1d59d85cc8cd2ef30a4a54e94e85da12cc"
+"licenses/host/rust/library/backtrace" = "acb0fb316fc26c30c8d6be222677ccde3de4eecb7efbba6f84c9004633ca88b0"
+"licenses/host/rust/library/compiler-builtins" = "402454354778113d423ad676ed2e2400f5f7a41546a454b4d2be7e9328ee1cc0"
+"licenses/host/rust/library/compiler-builtins/libm" = "855f662c3f569a28061e02cacd368c35a23ab87e8bfa2eed6398e1c6293abece"
+"licenses/host/rust/library/hashbrown" = "f7133d8c647f2bd16f097350ecfd906b58f6a5e8428ec51c80f75020164099e3"
+"licenses/host/rust/library/portable-simd" = "ddb0fec582fbde9ac87566dae13ac23a5f71363dbab101ae0d5e35400e965d1a"
+"licenses/host/rust/library/stdarch" = "cea2a494ea115dae8de3191e77d24fed6b26714fa875f52652c63d9aab17b24d"
+"licenses/host/rust/licenses" = "3b3b3b5e22fd16a15175386b027d9280f8e8995c887803a4ab08024575d2ca0a"
+"licenses/host/wasi" = "b72951954c8cd1e51d638a73cc4710decfb74550d533d3bd4d583d85f9a22653"
+"licenses/host/wasi/compiler-rt" = "524b66264c251f43f0f7b9da70a782da81ee15a7b06dbc4dc234ef87f8a26e0f"
+"licenses/host/wasi/libunwind" = "d161dcc0fde1224607bd60d15c03f1c96ebadadfa2c012187e4b3ba86ce62742"
+"recipes/nightly-2026-12-16" = "a02930a430df912cb0395f2185dabccd21c465331890bb595bfa20131c6a141d"
+"tests" = "7ac1764cf513aafcc9959b44c62c05e08b850f9d2f183e31796cae4476a3d9f1"
+
+[browser]
+"." = "e8fca78f46092dbd9dd9be10eed2086c9aa7f562fd878fbd4018d4afb57e737c"
+"build/payloads" = "d2770d77d6d8c9b21f3055d0ce11e0e800e643f542c66416ed83c63f9766a87f"
+"build/payloads/plain" = "5157faf50c25a815794486aa51e2510ee04794f7a18197ce49220572334a261a"
+"build/payloads/plain/blobs" = "6a2c5450bdc02725220efba38b1c2ddf51add37a289992bc3cacc17534e97b49"
+"build/sdk" = "8a68f31f29ca6b31270867d2f2cfc23b3035acff1d03b30a88f6321ee232b069"
+"build/sdk/nightly-2026-12-16" = "96547fe5f56c621c416011e653a03fc3982dcc66862272964a1364ed10a46678"
+"build/sdk/nightly-2026-12-16/kernel" = "abe8fe5f475b7be86791b6fe2e31f9d92587553e1d3db76012d2f0fa40630680"
+"licenses" = "11938706d97d36d4e968af0980f7540b85b544998985db5be741fd1c61029600"
+"licenses/browser" = "8fb66d21df024d82a04971cbe94e8e91d726af9f70d71a06b25f663e80a3cacc"
+"licenses/browser/browser-kernel" = "04868e220243cbc46c1a6d01edea94cb55b36322d52bbac2b6687bb7aa03b741"
+"licenses/browser/rust" = "550b0560f7c2ed3f6d9b81311428e8768a1155ac15fdc59b12f7265a3c6ee281"
+"licenses/browser/rust/library" = "b66a5989482033bc265b5a1484507c1d59d85cc8cd2ef30a4a54e94e85da12cc"
+"licenses/browser/rust/library/backtrace" = "acb0fb316fc26c30c8d6be222677ccde3de4eecb7efbba6f84c9004633ca88b0"
+"licenses/browser/rust/library/compiler-builtins" = "402454354778113d423ad676ed2e2400f5f7a41546a454b4d2be7e9328ee1cc0"
+"licenses/browser/rust/library/compiler-builtins/libm" = "855f662c3f569a28061e02cacd368c35a23ab87e8bfa2eed6398e1c6293abece"
+"licenses/browser/rust/library/hashbrown" = "f7133d8c647f2bd16f097350ecfd906b58f6a5e8428ec51c80f75020164099e3"
+"licenses/browser/rust/library/portable-simd" = "ddb0fec582fbde9ac87566dae13ac23a5f71363dbab101ae0d5e35400e965d1a"
+"licenses/browser/rust/library/stdarch" = "cea2a494ea115dae8de3191e77d24fed6b26714fa875f52652c63d9aab17b24d"
+"licenses/browser/rust/licenses" = "3b3b3b5e22fd16a15175386b027d9280f8e8995c887803a4ab08024575d2ca0a"
+"licenses/browser/wasi" = "b72951954c8cd1e51d638a73cc4710decfb74550d533d3bd4d583d85f9a22653"
+"licenses/browser/wasi/compiler-rt" = "524b66264c251f43f0f7b9da70a782da81ee15a7b06dbc4dc234ef87f8a26e0f"
+"licenses/browser/wasi/libunwind" = "d161dcc0fde1224607bd60d15c03f1c96ebadadfa2c012187e4b3ba86ce62742"
+"licenses/browser/wild" = "d55a7d67dcb493ce1d8b5b607f7fad15fc356f4d135329a70a0d7089660f76ff"
+"licenses/browser/zstd" = "119654bec32a1703fb3e78c0cd417159bb591eb4e36a943dc650f195fa174d17"
+"mdbook" = "6bdef8c7b1e321aa11d4e1be316f55b358e9ca9d7c92806fcb6fe5f68c8673ff"
+"presets" = "1a8ac7be9a00c672a49665fa6e3046b04e6e125002550f1092d3fa614e991dde"
+
+[native."ld.lld"]
+build_id = "24d8ae32e676627232a805c3e1b558aaf554636a"
+needed = ["ld-linux-x86-64.so.2", "libc.so.6"]
+archives = ["libunwind.a"]
+startup = {"Scrt1.o" = "4ca31259aee8415b60fe566c00cecfa5858f1103296b8043f175ccf2489f00ec", "crti.o" = "78acef26a7007f5320c98633376f2903e33895e694fbc2b91d189b38addbca8a", "crtn.o" = "121f2a5f12b13471dd8c7dabe3ff334df08540c270564d1a2b3c47ecbd8d3101"}
+markers = {"Scrt1.o:_IO_stdin_used" = ".rodata.cst4: discarded by LLD", "Scrt1.o:_dl_relocate_static_pie" = "not defined"}
+
+[native."libLLVM.so.23.1-rust-dev"]
+build_id = "bb5dcbf75dc1358d346a0b65ce806263a46ba0c5"
+needed = ["ld-linux-x86-64.so.2", "libc.so.6", "libm.so.6"]
+archives = ["libc++.a", "libc_nonshared.a", "libclang_rt.builtins-x86_64.a", "libunwind.a"]
+startup = {"crti.o" = "78acef26a7007f5320c98633376f2903e33895e694fbc2b91d189b38addbca8a", "libc_nonshared.a(atexit.oS)" = "22a836e3aff767b559a703d42bde40fdb0e550297dbd99dd565f6a68b3ae8dda", "crtn.o" = "121f2a5f12b13471dd8c7dabe3ff334df08540c270564d1a2b3c47ecbd8d3101"}
+markers = {}
+
+[native."libstd-d08a696a97857ce9.so"]
+build_id = "e5135502a7042d9c1bac4771f086aa98cd2b32a6"
+needed = ["ld-linux-x86-64.so.2", "libc.so.6"]
+archives = ["libunwind.a"]
+startup = {"crti.o" = "78acef26a7007f5320c98633376f2903e33895e694fbc2b91d189b38addbca8a", "crtn.o" = "121f2a5f12b13471dd8c7dabe3ff334df08540c270564d1a2b3c47ecbd8d3101"}
+markers = {}
+
+[native."rust-lld"]
+build_id = "4ddcf35911b01dd533ba5fb124ae6cc758e5d502"
+needed = ["ld-linux-x86-64.so.2", "libLLVM.so.23.1-rust-dev", "libc.so.6", "libm.so.6"]
+archives = ["libc++.a"]
+startup = {"Scrt1.o" = "4ca31259aee8415b60fe566c00cecfa5858f1103296b8043f175ccf2489f00ec", "crti.o" = "78acef26a7007f5320c98633376f2903e33895e694fbc2b91d189b38addbca8a", "crtn.o" = "121f2a5f12b13471dd8c7dabe3ff334df08540c270564d1a2b3c47ecbd8d3101"}
+markers = {"Scrt1.o:_IO_stdin_used" = ".rodata.cst4: discarded by LLD", "Scrt1.o:_dl_relocate_static_pie" = "not defined"}
+
+[native."rustc"]
+build_id = "d37face643bed6604e12724894ec31e5b68b1923"
+needed = ["ld-linux-x86-64.so.2", "libLLVM.so.23.1-rust-dev", "libc.so.6"]
+archives = ["libc++.a"]
+startup = {"Scrt1.o" = "4ca31259aee8415b60fe566c00cecfa5858f1103296b8043f175ccf2489f00ec", "crti.o" = "78acef26a7007f5320c98633376f2903e33895e694fbc2b91d189b38addbca8a", "crtn.o" = "121f2a5f12b13471dd8c7dabe3ff334df08540c270564d1a2b3c47ecbd8d3101"}
+markers = {"Scrt1.o:_IO_stdin_used" = ".rodata.cst4: discarded by LLD", "Scrt1.o:_dl_relocate_static_pie" = "not defined"}
