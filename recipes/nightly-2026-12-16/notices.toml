@@ -1,0 +1,66 @@
+# Reviewed input and notice SHA-256 values, not a grant of rights. See THIRD_PARTY.md.
+# A nonempty list blocks public Actions artifacts, not local candidate checks.
+pending = [
+    "Review the final binary pair and its notices for redistribution.",
+]
+
+[recipe]
+"toolchain.py" = "0f1fae964f0d4f204f99f5dee007247ca73b34623bb178e6108578d3cd85c2cb"
+"bootstrap.toml" = "466990b9fd38ed179e2171cf9d493d82cf399a645f44f70707943543fe6356e6"
+"link.py" = "7b4bcf7efcf2d84594c79e2e2e31f3395263a5fa0e4be6a9eee30380ecb2f190"
+"recipe.toml" = "451963d16b9c20fde53086842c0b30292830cf289730dd356f2c64f1ea16d078"
+"rust.patch" = "0db7fde44d5ad79f9416bc8569293e33245e88f6e0559ff8e0ec12b1447eadc8"
+"wild.patch" = "41d15e1ab45b90ae73c25d79ebdd6e817cdc15d774abc125e570891f29b7dfb8"
+
+[common]
+"browser-kernel/LICENSE.txt" = "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a"
+"rust/COPYRIGHT-library.html" = "616159a339ed00105f53a286715c94f055435452833b93b2bc9773d9452f484a"
+"rust/COPYRIGHT.html" = "0fe834288c20c249a086e4c57ddd3553b8b139543388037d93dca62608a82559"
+"rust/file-notices.txt" = "a532d57e8ff8ff80edb0df9903fb59757955fe5fed34dfc3b0a39f218942ffb7"
+"rust/library/backtrace/LICENSE-MIT" = "378f5840b258e2779c39418f3f2d7b2ba96f1c7917dd6be0713f88305dbda397"
+"rust/library/compiler-builtins/LICENSE.txt" = "ab6eec6caf0fa5775e411c7a8bc6a45c4ef2956b0980b157ab74fc5cd62a928b"
+"rust/library/compiler-builtins/libm/LICENSE.txt" = "3823dda7cf046602f4b4e77ec8e227863dc4736037cc85bb33d9f19febe16bb7"
+"rust/library/hashbrown/LICENSE-MIT" = "ff8f68cb076caf8cefe7a6430d4ac086ce6af2ca8ce2c4e5a2004d4552ef52a2"
+"rust/library/portable-simd/LICENSE-MIT" = "eb07d497d26e6d68fbc76e793f5e5c9cfa197df2a580e47383569c287a55edf9"
+"rust/library/stdarch/LICENSE-MIT" = "29662666b44dff84977b46e05642cdef910bc3a93a17b5fd86e632bafa59cf21"
+"rust/licenses/Apache-2.0.txt" = "074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff"
+"rust/licenses/BSD-2-Clause.txt" = "f32fb3b417a194167cfad068223fc975ba96c5960513a10f66a3c28720aec1df"
+"rust/licenses/CC-BY-SA-4.0.txt" = "23ee78c8bae49cf08ea2f0c84945c66b987ebe4520881fb51b3dad4fb43d07c2"
+"rust/licenses/GCC-exception-3.1.txt" = "a3966c9410ef94a1efbfa9ec04e9c1994026a70623fbf0885ce36737bfba3b54"
+"rust/licenses/GPL-2.0-only.txt" = "54b212ba1f97f6948fa5486239ab505dd820b02e50cbfd296b4062c8609a70af"
+"rust/licenses/GPL-3.0-or-later.txt" = "05315fce6c35f79b8a35454828995fa26336f235895ac64557abc028f4ffcea2"
+"rust/licenses/ISC.txt" = "0ff61769b238634e042ab759dddfd104a8e69d091e3600ae3410e401a6164381"
+"rust/licenses/LLVM-exception.txt" = "e34c58338bd89d43e709e226610d8f32b3e3c47f4ad9a99a8dc1d4ac7842488e"
+"rust/licenses/MIT.txt" = "b85dcd3e453d05982552c52b5fc9e0bdd6d23c6f8e844b984a88af32570b0cc0"
+"rust/licenses/NCSA.txt" = "39cb0234065c92b9e6cee3830cbb52b1aa289aa8fe9ba2e66730fec5cf05c630"
+"rust/licenses/OFL-1.1.txt" = "8eea8287e5876b539670cadb82e99f9a7afddec6f6730811be1daf25d2e9bcfd"
+"rust/licenses/Unicode-3.0.txt" = "f5062c9a188d81dfe66b56db4182dcf9e4b17c0d9b0d311a8e20b3a1b075c443"
+"wasi/compiler-rt/CREDITS.TXT" = "a9901f47a089da41e4690682d00ce4cedaa2baf41fedbe79beee366d43ac2461"
+"wasi/compiler-rt/LICENSE.TXT" = "1a8f1058753f1ba890de984e48f0242a3a5c29a6a8f2ed9fd813f36985387e8d"
+"wasi/libunwind/LICENSE.TXT" = "b5efebcaca80879234098e52d1725e6d9eb8fb96a19fce625d39184b705f7b6d"
+"wasi/wasi-libc.txt" = "61b79230f6df4e5c508db656cffcd2c36789da3249704dfa85ec6e37b769b5f3"
+
+[host]
+"clang/LICENSE.TXT" = "ebcd9bbf783a73d05c53ba4d586b8d5813dcdf3bbec50265860ccc885e606f47"
+"glibc/LGPL-2.1.txt" = "dc626520dcd53a22f727af3ee42c770e56c97a64fe3adb063799d8ab032fe551"
+"libcxx/CREDITS.TXT" = "f39081875d1c5c35aab256b676e94003b453ecb2a1cae14026dfd23804dc97b2"
+"libcxx/LICENSE.TXT" = "539dd7aed86e8a4f12cbdd0e6c50c189c7d74847e4fecc64ce2c6ee3a01da38b"
+"libcxxabi/CREDITS.TXT" = "a259fff28a51623f14917dd68f97f3af7804984087ddc1bfd8196d08ebb75b83"
+"libcxxabi/LICENSE.TXT" = "e2b35be49f7284a45b7baca8fc7b3ab7440e7902392b2528a457816b5bb2a15c"
+"lld/LICENSE.TXT" = "f7891568956e34643eb6a0db1462db30820d40d7266e2a78063f2fe233ece5a0"
+"llvm/LICENSE.TXT" = "8d85c1057d742e597985c7d4e6320b015a9139385cff4cbae06ffc0ebe89afee"
+"llvm/include/llvm/Support/LICENSE.TXT" = "54cbc326a78b9400065bfc5830a57fdcdaf808286d4ac35d8a9e324aa77b7241"
+"llvm/lib/Support/BLAKE3/LICENSE" = "6a94bedb8b707ed97f6e310d0d015ab14e0683ffa0a612b02958581b9cc9fc0e"
+"llvm/lib/Support/COPYRIGHT.regex" = "0424e57d4303164dc59a8509c20dae0518b853692e5c2b0e98b11816fdbc97c7"
+"llvm/runtimes.txt" = "4247bebc1c59c93398a677de61c9acc161cf6a1fa810c445e2bdc8d17b3efb9f"
+"llvm/support.txt" = "4dd144c7e490b4b981cdba3e945516f23f2a68a0d0bc9465a9541eca7e85c19d"
+
+[browser]
+"wild/LICENSE-APACHE" = "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a"
+"wild/LICENSE-MIT" = "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3"
+"wild/REUSE.toml" = "f9f10c656999e494dfc2311ac87454172bddbbde4321607814855129d0c57c7e"
+"wild/colored-3.1.1.crate" = "faf9468729b8cbcea668e36183cb69d317348c2e08e994829fb56ebfdfbaac34"
+"wild/dependencies.txt" = "07121000d51cbf71c88b6298ea71ad903f495bdfb72552d7c5096c78f4bdd82e"
+"wild/packages.txt" = "94f1e807578c261d2b5abbf8ffd0fc3e490f8de2b22a1f7499af78b30bbc1fd8"
+"wild/symbolic.txt" = "c3725905f2b333d41b2aebf57666dd290a85c7affac9d513a5f78cfa667c0179"
+"zstd/LICENSE.txt" = "44953a516bee3c0be1087d645de4dfde1d51f923fc0bce291a4db3c98d77d519"

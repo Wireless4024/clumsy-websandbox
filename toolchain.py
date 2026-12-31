@@ -8,6 +8,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -39,6 +40,7 @@ class Toolchain:
         self.stage1 = self.out / "rust/build" / HOST / "stage1"
         self.std = self.stage1 / "lib/rustlib" / TARGET / "lib"
         self.sdk = self.out / Path(self.pins["wasi_sdk"]["url"]).name.removesuffix(".tar.gz")
+        self.clang = self.out / "clang"
         self.kernel = self.out / "browser-kernel"
         self.programs = {
             "rustc": self.out / "rust/build" / WASI / "stage2/bin/rustc.wasm",
@@ -46,8 +48,9 @@ class Toolchain:
         }
 
     def recipe_hashes(self):
-        return {name: sha256(self.recipe / name) for name in
-                ("recipe.toml", "bootstrap.toml", "rust.patch", "wild.patch")}
+        inputs = ("recipe.toml", "bootstrap.toml", "link.py", "rust.patch", "wild.patch")
+        return {"toolchain.py": sha256(ROOT / "toolchain.py")} | {
+            name: sha256(self.recipe / name) for name in inputs}
 
     def cargo(self):
         rustup = ["rustup", "which", "--toolchain", self.nightly]
@@ -94,21 +97,77 @@ def sources(recipe, pins, out):
         run("git", "apply", "--whitespace=error", recipe / f"{name}.patch", cwd=out / name)
 
 
-def fetch_sdk(pin, out):
-    archive = out / "wasi-sdk.tar.gz"
+def download(pin, archive):
     run("curl", "-fL", "-o", archive, pin["url"])
     if sha256(archive) != pin["sha256"]:
         sys.exit(f"Incorrect SHA-256 for {archive}; not extracting it")
+
+
+def fetch_sdk(pin, out):
+    archive = out / "wasi-sdk.tar.gz"
+    download(pin, archive)
     with tarfile.open(archive) as tar:
         tar.extractall(out, filter="data")
 
 
-def bootstrap_config(recipe, sdk):
-    return (recipe / "bootstrap.toml").read_text().replace("@SDK@", str(sdk))
+def fetch_clang(pin, clang):
+    archive = clang.parent / "clang.tar.xz"
+    download(pin, archive)
+    name = Path(pin["url"]).name.removesuffix(".tar.xz")
+    clang.mkdir()
+    # No prebuilt C++ headers, CRT objects, libraries or config files.
+    run("tar", "-xf", archive, "-C", clang, "--strip-components=1",
+        *(f"{name}/{path}" for path in ("bin/clang-22", "bin/lld", "bin/llvm-ar", "lib/clang/22/include")))
+    archive.unlink()
+    for alias, target in (("clang", "clang-22"), ("clang++", "clang-22"),
+                          ("ld.lld", "lld"), ("llvm-ranlib", "llvm-ar")):
+        (clang / "bin" / alias).symlink_to(target)
 
 
-def build_rust(rust, recipe, sdk, jobs):
-    (rust / "bootstrap.toml").write_text(bootstrap_config(recipe, sdk))
+def build_runtimes(llvm, clang, recipe, jobs):
+    # Standalone builds install only into our private Clang tree. Nothing
+    # from the build compiler's runtime libraries belongs in the kit.
+    def build(source, prefix, *options):
+        directory = clang.parent / f"build-{source.name}"
+        run("cmake", "-S", source, "-B", directory, "-G", "Unix Makefiles",
+            "-DCMAKE_BUILD_TYPE=Release", f"-DCMAKE_INSTALL_PREFIX={prefix}",
+            f"-DCMAKE_C_COMPILER={clang}/bin/clang", f"-DCMAKE_CXX_COMPILER={clang}/bin/clang++",
+            f"-DCMAKE_AR={clang}/bin/llvm-ar", f"-DCMAKE_RANLIB={clang}/bin/llvm-ranlib",
+            "-DLLVM_ENABLE_PER_TARGET_RUNTIME_DIR=OFF", *options)
+        run("cmake", "--build", directory, "-j", jobs, "--target", "install")
+
+    resource = clang / "lib/clang/22"
+    build(llvm / "compiler-rt/lib/builtins", resource, "-DCMAKE_DISABLE_FIND_PACKAGE_LLVM=ON",
+          f"-DCMAKE_C_COMPILER_TARGET={HOST}", "-DCOMPILER_RT_DEFAULT_TARGET_ONLY=ON",
+          "-DCOMPILER_RT_BUILD_CRT=ON")
+    # These static archives also supply objects to the shared libLLVM.
+    build(llvm / "runtimes", clang, "-DCMAKE_POSITION_INDEPENDENT_CODE=ON",
+          "-DLLVM_ENABLE_RUNTIMES=libunwind;libcxxabi;libcxx",
+          "-DLIBCXXABI_USE_LLVM_UNWINDER=ON", "-DLIBCXX_ENABLE_STATIC_ABI_LIBRARY=ON",
+          *(f"-D{lib}_{option}" for lib in ("LIBUNWIND", "LIBCXXABI", "LIBCXX")
+            for option in ("ENABLE_SHARED=OFF", "USE_COMPILER_RT=ON", "INCLUDE_TESTS=OFF")))
+
+    (clang / "links").mkdir()
+    linker = clang / "bin/link.py"
+    shutil.copyfile(recipe / linker.name, linker)
+    linker.chmod(0o755)
+    # Also applies to Rust's native C/C++ dependencies and to the linker
+    # invoked by rustc, not the WASI SDK or downstream build scripts.
+    common = ("--rtlib=compiler-rt --unwindlib=none --ld-path=<CFGDIR>/link.py\n"
+              "-L<CFGDIR>/../lib\n")
+    (clang / "bin/clang.cfg").write_text(common)
+    (clang / "bin/clang++.cfg").write_text(
+        common + "-stdlib=libc++ -nostdinc++ -isystem <CFGDIR>/../include/c++/v1\n")
+
+
+def bootstrap_config(tools):
+    return ((tools.recipe / "bootstrap.toml").read_text()
+            .replace("@SDK@", str(tools.sdk)).replace("@CLANG@", str(tools.clang)))
+
+
+def build_rust(tools, jobs):
+    rust = tools.out / "rust"
+    (rust / "bootstrap.toml").write_text(bootstrap_config(tools))
     # Both invocations must give stage 1 identical flags. An explicit target
     # table does not inherit rust.rustflags.
     settings = ["-j", jobs, "--set", "rust.remap-debuginfo=true"]
@@ -119,7 +178,9 @@ def build_rust(rust, recipe, sdk, jobs):
         "--target", f"{HOST},wasm32-wasip1,{WASI},{TARGET}", *settings, cwd=rust)
 
 
-def build_wild(out, cargo, stage1, sdk, jobs):
+def wild_command(tools, cargo):
+    # The build and the offline notice inventory must select the same units.
+    stage1, sdk = tools.stage1, tools.sdk
     # The patched compiler leaves WASI startup objects to the caller.
     crt = stage1 / "lib/rustlib" / WASI / "lib/self-contained"
     env = dict(os.environ,
@@ -130,8 +191,8 @@ def build_wild(out, cargo, stage1, sdk, jobs):
                CARGO_TARGET_WASM32_WASIP1_THREADS_LINKER=str(sdk / "bin/wasm-ld"),
                CARGO_TARGET_WASM32_WASIP1_THREADS_RUSTFLAGS=
                f"-L {crt} -Clink-arg={crt}/crt1-command.o")
-    run(cargo, "build", "--locked", "--release", "-p", "wild-linker", "--target", WASI,
-        "--target-dir", out / "build-wild", "-j", jobs, cwd=out / "wild", env=env)
+    return [cargo, "build", "--locked", "--release", "-p", "wild-linker", "--target", WASI,
+            "--target-dir", tools.out / "build-wild"], env
 
 
 def snippet_plan():
@@ -202,10 +263,15 @@ def main():
     tools.configure()
     os.environ["WASI_SDK_PATH"] = str(tools.sdk)
     jobs = str(args.jobs)
+    phase("Build LLVM host runtimes")
+    run("git", "submodule", "update", "--init", "--depth=1", "src/llvm-project", cwd=out / "rust")
+    fetch_clang(tools.pins["clang"], tools.clang)
+    build_runtimes(out / "rust/src/llvm-project", tools.clang, tools.recipe, jobs)
     phase("Bootstrap Rust and build sysroots")
-    build_rust(out / "rust", tools.recipe, tools.sdk, jobs)
+    build_rust(tools, jobs)
     phase("Build Wild")
-    build_wild(out, cargo, tools.stage1, tools.sdk, jobs)
+    command, env = wild_command(tools, cargo)
+    run(*command, "-j", jobs, cwd=out / "wild", env=env)
     phase("Toolchain smoke test")
     smoke_test(tools.kernel, tools.programs, {STD_DIR: tools.std}, snippet_plan(), SMOKE)
     tools.receipt.write_text(json.dumps(inputs, sort_keys=True, indent=2) + "\n")

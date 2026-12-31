@@ -2,17 +2,18 @@
 
 import argparse
 import json
+import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tarfile
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import notices
 from crates import MACRO_TARGET
 from toolchain import HOST, RECIPES, ROOT, TARGET, Toolchain, bootstrap_config, phase, run, sha256
-
-WILD_LICENSES = ("LICENSE-MIT", "LICENSE-APACHE")
 
 
 def check_recipe(tools):
@@ -22,13 +23,13 @@ def check_recipe(tools):
     if recorded != tools.recipe_hashes():
         sys.exit(f"recipe inputs do not match the retained {tools.nightly} build")
     tools.cargo()
-    if (tools.out / "rust/bootstrap.toml").read_text() != bootstrap_config(tools.recipe, tools.sdk):
+    if (tools.out / "rust/bootstrap.toml").read_text() != bootstrap_config(tools):
         sys.exit(f"retained Rust bootstrap configuration does not match {tools.nightly}")
     # Pack reads these upstream files directly. A matching HEAD alone says
     # nothing about local edits to the runtime, the decoder lock or licenses.
     for key, directory, pristine in (
         ("rust", "rust", ()),
-        ("wild", "wild", ("Cargo.lock", *WILD_LICENSES)),
+        ("wild", "wild", ("Cargo.lock", "Cargo.toml", "*/Cargo.toml", "LICENSE-MIT", "LICENSE-APACHE", "REUSE.toml")),
         ("browser_kernel", "browser-kernel", (".",)),
     ):
         git = ["git", "-C", tools.out / directory]
@@ -42,8 +43,80 @@ def check_recipe(tools):
     return recorded
 
 
+def native_paths(tools):
+    stage = tools.stage1
+    return [stage / "bin/rustc", *sorted((stage / "lib").glob("libLLVM*.so*")),
+            stage / "lib/rustlib" / HOST]
+
+
+def audit_elf(path, tools):
+    info = subprocess.check_output(["readelf", "-Wdn", path], text=True, env=dict(os.environ, LC_ALL="C"))
+    needed = set(re.findall(r"\(NEEDED\).*?\[(.*?)\]", info))
+    allowed = {"libc.so.6", "libm.so.6", "libdl.so.2", "libpthread.so.0", "librt.so.1",
+               "ld-linux-x86-64.so.2", "libz.so.1"}
+    allowed.update(p.name for p in (tools.stage1 / "lib").glob("libLLVM*.so*"))
+    if unexpected := needed - allowed:
+        sys.exit(f"{path}: unexpected native dependencies: {sorted(unexpected)}")
+
+    # A clean NEEDED list doesn't rule out static libstdc++, libsupc++ or
+    # GCC startup objects. Require the selected inputs from this exact link.
+    match = re.search(r"Build ID: ([0-9a-f]+)", info)
+    if not match or not (trace := tools.clang / "links" / match[1]).is_file():
+        sys.exit(f"{path}: missing native link trace")
+    inputs = set()
+    for line in trace.read_text().splitlines():
+        # LLD prints archive(member) only for members actually pulled in.
+        source = line.rsplit("(", 1)[0] if line.endswith(")") else line
+        source = Path(os.path.normpath(source))
+        if re.match(r"lib(gcc|stdc\+\+|supc\+\+|iberty|atomic|gomp|quadmath)|crt(begin|end)", source.name):
+            sys.exit(f"{path}: GNU runtime input: {line}")
+        inputs.add(source)
+    resource = tools.clang / "lib/clang/22/lib/linux"
+    required = {resource / f"clang_rt.crt{part}-x86_64.o" for part in ("begin", "end")}
+    if path.name.startswith("libLLVM"):
+        required.add(tools.clang / "lib/libc++.a")
+    if missing := required - inputs:
+        sys.exit(f"{path}: missing LLVM runtime inputs: {sorted(map(str, missing))}")
+    runtimes = sorted(p.name for p in inputs if p.name.endswith(".a") and not p.name.startswith(("libLLVM", "liblld")))
+    print(f"Native {path.name} ({match[1]}): {sorted(needed)}; compiler-rt CRT; archives {runtimes}")
+
+
+def audit_symbols(path):
+    # Check the archives too: std's rlibs and native libunwind are shipped
+    # directly. Look at symbols, not compiler version strings or gcc-ld paths.
+    gcc = re.compile(rb"\bcrtstuff\.c\b|__gcclibcxx_demangle_callback|__gnu_cxx|@(?:GLIBCXX|GCC|CXXABI)_\d")
+    with subprocess.Popen(["readelf", "-Ws", path], stdout=subprocess.PIPE) as reader:
+        for line in reader.stdout:
+            if match := gcc.search(line):
+                sys.exit(f"{path}: GNU runtime symbol: {match[0].decode()}")
+        if reader.wait():
+            sys.exit(f"{path}: cannot inspect native symbols")
+
+
+def audit_native(tools):
+    seen = set()
+    for root in native_paths(tools):
+        for path in root.rglob("*") if root.is_dir() else [root]:
+            if not path.is_file():
+                continue
+            stat = path.stat()
+            identity = (stat.st_dev, stat.st_ino)
+            if identity in seen:
+                continue
+            seen.add(identity)
+            with path.open("rb") as f:
+                magic = f.read(8)
+            if magic.startswith(b"\x7fELF"):
+                audit_elf(path, tools)
+            elif magic != b"!<arch>\n":
+                continue
+            elif path.suffix != ".rlib" and path.name != "libunwind.a":
+                sys.exit(f"{path}: unexpected native archive")
+            audit_symbols(path)
+
+
 def host_files(tools, recipe):
-    for name in ("bake.py", "crates.py", "wasm_macros.py", "toolchain.py",
+    for name in ("bake.py", "crates.py", "crate_notices.py", "wasm_macros.py", "toolchain.py",
                  "tests/serve.py", "tests/book.cjs", "tests/browser.html"):
         yield ROOT / name, name
     yield recipe, (tools.recipe / "recipe.toml").relative_to(ROOT)
@@ -53,9 +126,7 @@ def host_files(tools, recipe):
 
     # rustlib/src and rustlib/rustc-src link to the compiler checkout. Only
     # these three sysroots participate in a bake. The threaded host built rustc.wasm.
-    stage = tools.stage1
-    for path in (stage / "bin/rustc", *sorted((stage / "lib").glob("libLLVM*.so*")),
-                 *(stage / "lib/rustlib" / target for target in (HOST, TARGET, MACRO_TARGET))):
+    for path in (*native_paths(tools), *(tools.stage1 / "lib/rustlib" / t for t in (TARGET, MACRO_TARGET))):
         yield path, path.relative_to(ROOT)
 
 
@@ -71,24 +142,12 @@ def browser_files(tools, work, jobs):
     base = json.loads((plain / "manifest.json").read_text())["id"]
     (sdk / "base.json").write_text(json.dumps(base) + "\n")
     files = [(preset, "presets/plain.toml"), (sdk, f"build/sdk/{tools.nightly}"), (plain, "build/payloads/plain")]
+    # A source SDK carries the notices itself. The archive installs them next
+    # to the host notices, outside the SDK's executable assets.
+    (sdk / "licenses").rename(work / "browser")
     for name in ("mdbook.py", "check_pages.py", "mdbook/editor.js", "mdbook/run-snippets.js", "mdbook/run-snippets.css"):
         files.append((ROOT / name, name))
     return base, files
-
-
-def notices(tools, kind, notice):
-    dest = Path("licenses") / kind
-    yield notice, dest / notice.name
-    for name in ("LICENSE-MIT", "LICENSE-APACHE", "NOTICE.md", "THIRD_PARTY.md"):
-        yield ROOT / name, dest / name
-    # x.py install generates the copyright inventory for the patched compiler,
-    # including the dependency texts, not just Rust's two top-level licenses.
-    rust = tools.out / "rust/dist/share/doc/rustc"
-    for name in ("COPYRIGHT.html", "COPYRIGHT-library.html", "licenses"):
-        yield rust / name, dest / "rust" / name
-    if kind == "browser":
-        for name in WILD_LICENSES:
-            yield tools.out / "wild" / name, dest / "wild" / name
 
 
 def archive(path, files, jobs):
@@ -116,23 +175,29 @@ def archive(path, files, jobs):
 def pack(tools, work, jobs):
     phase("Stage SDK and bake plain Rust")
     inputs = check_recipe(tools)
+    audit_native(tools)
     base, browser = browser_files(tools, work, jobs)
     phase("Package archives")
     recipe = work / "recipe.toml"
     recipe.write_text(f'base = "{base}"\n' + (tools.recipe / "recipe.toml").read_text())
     dist = work / "dist"
     dist.mkdir()
+    hashes = {"host": notices.stage(tools, "host", work / "host"),
+              "browser": json.loads((work / "sdk/notices.json").read_text())}
     notice = dist / "THIRD-PARTY-NOTICES.txt"
-    notice.write_text((ROOT / "THIRD_PARTY.md").read_text() + "\n" + (ROOT / "NOTICE.md").read_text())
+    notice.write_bytes((work / "browser" / notice.name).read_bytes())
     assets = {}
     for kind, name, files in (("host", "websandbox-toolchain-linux-x86_64.tar.zst", host_files(tools, recipe)),
                               ("browser", "websandbox-browser.tar.zst", browser)):
-        assets[name] = archive(dist / name, [*files, *notices(tools, kind, notice)], jobs)
+        licenses = work / kind
+        assets[name] = archive(dist / name, [*files, (licenses, f"licenses/{kind}")], jobs)
+        assets[name]["notices"] = hashes[kind]
     manifest = dist / "manifest.json"
     manifest.write_text(json.dumps({
         "format": 1, "nightly": tools.nightly, "host": HOST, "target": TARGET,
         "recipe": tools.pins, "base": base, "archives": assets,
         "recipe_sha256": inputs,
+        "redistribution_pending": notices.inventory(tools)["pending"],
     }, sort_keys=True, indent=2) + "\n")
     with (dist / "SHA256SUMS").open("w") as sums:
         for name, asset in assets.items():

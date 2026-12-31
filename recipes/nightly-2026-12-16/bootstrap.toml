@@ -3,7 +3,14 @@ profile = "compiler"
 change-id = "ignore"
 
 [llvm]
-download-ci-llvm = true
+download-ci-llvm = false
+targets = "X86;WebAssembly"
+experimental-targets = ""
+ninja = false
+link-shared = true
+use-libcxx = true
+static-libstdcpp = false
+libzstd = false
 
 [rust]
 codegen-backends = ["llvm"]
@@ -29,6 +36,14 @@ locked-deps = true
 [install]
 prefix = "dist"
 sysconfdir = "etc"
+
+[target.x86_64-unknown-linux-gnu]
+cc = "@CLANG@/bin/clang"
+cxx = "@CLANG@/bin/clang++"
+ar = "@CLANG@/bin/llvm-ar"
+ranlib = "@CLANG@/bin/llvm-ranlib"
+linker = "@CLANG@/bin/clang"
+llvm-libunwind = "in-tree"
 
 # The Wasm compiler embeds Cranelift. Native stage 1 builds std with LLVM.
 [target.wasm32-wasip1-threads]

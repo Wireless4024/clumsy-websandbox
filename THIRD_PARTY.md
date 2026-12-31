@@ -62,20 +62,104 @@ and Zstandard licenses.
 
 ## Binary distribution
 
-The local archives from [release.py](release.py) carry this inventory, the
-project notice and licenses under `websandbox/licenses/host/` or
-`websandbox/licenses/browser/`. Both include the Rust build's generated
-`COPYRIGHT.html`, `COPYRIGHT-library.html` and license texts. The compiler
-inventory includes [clif-to-wasm 0.4.0](https://crates.io/crates/clif-to-wasm/0.4.0)
-(Apache-2.0 WITH LLVM-exception). The host uses the Rust toolchain's LLVM
-and `rust-lld` to link WASI procedural macros. It includes browser-kernel's
-Node runner with its license. The browser archive includes Wild's license
-files and the staged SDK notices described above.
+Keep `websandbox/licenses/host/` with the toolchain and
+`websandbox/licenses/browser/` with the browser kit. Each `index.html` links
+the complete set of files for that kit. The site's `websandbox/licenses/`
+links to the browser set and any baked crate notices. The release attachment
+is a guide to those files, not a substitute for them. Links to build scripts and recipes in this
+document refer to the WebSandbox source tree.
 
-**Local candidates are not cleared for redistribution.** The SDK notices
-alone do not cover the compiler, linker or crate payload. Before publishing,
-review the actual binaries, including the CI LLVM distribution, Wild's
-dependencies and runtime objects linked from WASI SDK 34, and supply any
-additional notices. A downstream bake contains compiled code and metadata
-from the selected workspace and its dependencies, including procedural
-macros. Review those separately for every distributed payload or site.
+### Both kits
+
+- The patched Rust compiler and libraries ship with the build's
+  `rust/COPYRIGHT.html`, `rust/COPYRIGHT-library.html` and `rust/licenses/`.
+  These upstream inventories also list build tools, optional dependencies and
+  other targets. They are not a list of everything linked into each binary.
+  `rust/library/` includes the in-tree library notices, in particular
+  `compiler-builtins` and `libm`. `rust/file-notices.txt` preserves the
+  file-level CORE-MATH, Sun Microsystems and David Schultz notices in libm
+  and the Google MIT notices in [pulldown-cmark 0.11.3](https://crates.io/crates/pulldown-cmark/0.11.3).
+  We use the Apache-2.0 alternative where offered, including for `self_cell`
+  and `wasmi`. Keep the LLVM exception for Cranelift and
+  [clif-to-wasm 0.4.0](https://crates.io/crates/clif-to-wasm/0.4.0).
+- `browser-kernel/LICENSE.txt` covers the host's Node runner and the browser's
+  WASI host, respectively.
+- [WASI SDK 34](https://github.com/WebAssembly/wasi-sdk/tree/5a0bf653a1a06e1c18867567c5937006d3394a69/src)
+  supplies the host's `wasm32-wasip1` startup objects, libc and libunwind,
+  and runtime code for the threaded compiler and Wild, the decoder and WASI
+  proc macros. `wasi/wasi-libc.txt` contains the upstream overview, dlmalloc
+  credit, cloudlibc, musl and musl-fts notices, including the file-level
+  terms for math, crypt, TRE and sorting code. The Preview 1 builds use
+  dlmalloc, not emmalloc. `wasi/compiler-rt/` and `wasi/libunwind/` retain
+  the [SDK's LLVM](https://github.com/llvm/llvm-project/tree/895aa2c896ada719451be2e3673c83da8ddf1141)
+  licenses, exceptions, legacy terms and compiler-rt credits. These files
+  match the corresponding files in Rust's LLVM submodule.
+
+### Host toolchain
+
+We build the native compiler's LLVM, LLD, libc++, libc++abi, compiler-rt
+(including CRT objects) and libunwind from Rust's pinned
+[rust-lang/llvm-project](https://github.com/rust-lang/llvm-project/tree/bd7951a39a64ff0079af1bdbe48711edb39b059f).
+The texts in `libcxx/`, `libcxxabi/`, `wasi/compiler-rt/`, `wasi/libunwind/`,
+`llvm/` and `lld/` include the corresponding licenses with LLVM exceptions and
+legacy terms. `llvm/` also includes BLAKE3, the OpenBSD-derived regex code
+by Henry Spencer and contributors, Todd C. Miller's string routine, xxHash,
+Unicode and Alexander Peslyak's MD5 notices. `llvm/runtimes.txt` covers
+additional runtime notices including Ryū (Boost Software License 1.0),
+Unicode, Kokkos and DWARF. `clang/LICENSE.TXT` also covers the intrinsic
+headers from [Clang 22.1.8](https://github.com/llvm/llvm-project/tree/llvmorg-22.1.8/clang/lib/Headers).
+
+The prebuilt Clang drivers and build linker are build tools only.
+The `gcc-ld` commands are Rust's wrappers for the locally built `rust-lld`.
+The shipped native binaries neither bundle nor link GCC's C++ runtime,
+unwinder or CRT objects. GCC and GPL texts in Rust's upstream inventory do
+not identify link inputs.
+
+**The Linux tools dynamically link to the system GNU C Library (glibc),
+copyright Free Software Foundation, Inc. and contributors.** The library
+and its use are covered by the GNU Lesser General Public License, version
+2.1 or later. The host kit includes the [license text](https://github.com/bminor/glibc/blob/ef321e23c20eebc6d6fb4044425c00e6df27b05f/COPYING.LIB)
+in `glibc/LGPL-2.1.txt`, not the glibc shared libraries. The `libc.a` in the
+WASI sysroot is wasi-libc.
+
+Native links include glibc startup objects and can pull `atexit` from
+`libc_nonshared.a`. Check the release builder's libc development package
+against the actual link inputs. For example, glibc 2.39 grants specific
+compiled-code permissions in [start.S](https://github.com/bminor/glibc/blob/glibc-2.39/sysdeps/x86_64/start.S)
+and [atexit.c](https://github.com/bminor/glibc/blob/glibc-2.39/stdlib/atexit.c).
+`Scrt1.o` also contains [ABI and initialization data](https://github.com/bminor/glibc/blob/glibc-2.39/csu/Makefile#L144-L146);
+the permission in `start.S` applies to that file, not the whole object.
+The link audit covers what the kit ships, not libraries the OS may load for
+its own services such as diagnostic backtraces.
+
+### Browser kit
+
+Wild (Copyright 2024-2026 Wild Linker Contributors) is distributed with its
+`REUSE.toml` and licenses. `wild/packages.txt` lists the five workspace and
+97 registry target units and their features, not every crate in Cargo.lock.
+`wild/dependencies.txt` gives the registry URLs, checksums and license
+texts, including nested Unicode and spin notices. The musl notice also
+applies to `tracing-subscriber`'s `src/fmt/time/datetime.rs`.
+
+- `colored` 3.1.1 is covered by MPL-2.0. Its **unmodified source** is
+  included in `wild/colored-3.1.1.crate` (extract with `tar -xzf`). The
+  WebSandbox license choice does not restrict your rights in that source.
+- `wild/symbolic.txt` supplies the [repository MIT license](https://github.com/getsentry/symbolic/blob/a823d6f3f5197f5b1fe6c74c0ec126ec030a0a3a/LICENSE)
+  absent from the `symbolic-common` and `symbolic-demangle` 13.9.0 archives.
+  Only C++ and Rust demangling are enabled there.
+- `zstd/LICENSE.txt` covers Zstandard 1.5.7 and xxHash in the SDK and Wild.
+
+The recipe's `notices/` holds the glibc license and license-only extracts
+for Rust and its dependencies, wasi-libc, LLVM Support and runtimes, and
+Symbolic. The extracts identify their upstream revisions and paths.
+Headers are grouped by source with whitespace normalized.
+
+**Local candidates are not cleared for redistribution.** Review the final
+binary pair and its notices before clearing `pending` in `notices.toml`.
+
+### Additional baked crates
+
+The WebSandbox inventory does not cover downstream workspaces. Review the
+separate `CRATE-NOTICES.txt` generated for each such payload, including the
+procedural macros. Preserve it with the payload and fulfill any additional
+attribution and source requirements for the code you distribute.

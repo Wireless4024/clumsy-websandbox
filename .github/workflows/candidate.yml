@@ -24,7 +24,16 @@ jobs:
         with:
           persist-credentials: false
       - name: Build, pack and measure
-        run: python3 -I .github/candidate.py ${{ inputs.transfer && 'builder' || 'builder verifier' }}
+        run: python3 -I .github/candidate.py builder verifier
+      - name: Require completed redistribution review before public upload
+        if: inputs.transfer
+        run: |
+          python3 -I - <<'PY'
+          import json, pathlib, sys
+          manifest = json.loads(pathlib.Path('build/candidate/dist/manifest.json').read_text())
+          if manifest['redistribution_pending'] != []:
+              sys.exit(f"Binary redistribution review pending: {manifest['redistribution_pending']}")
+          PY
       - name: Transfer the candidate to a separate runner
         if: inputs.transfer
         id: upload

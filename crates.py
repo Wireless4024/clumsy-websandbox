@@ -12,6 +12,7 @@ import sys
 import tomllib
 from urllib.parse import unquote
 
+import crate_notices
 from toolchain import HOST, ROOT, TARGET
 
 MACRO_TARGET = "wasm32-wasip1"
@@ -155,18 +156,25 @@ def build_macros(tools, command, env, workspace, tmp, macros, graph):
         (parent, kind, mode), name, dep = min(changed)
         sys.exit(f"WASI macro dependency not in the locked graph: {parent} "
                  f"({', '.join(kind)}, {mode}) uses {name} from {dep}")
-    built = artifacts([*build, "--locked"], bundle, macro_env, target / MACRO_TARGET, {".wasm"})
+    # The WASI libraries don't travel as separate files, but their code can
+    # travel inside a proc macro. Keep their identities, not the disposable root.
+    built = artifacts([*build, "--locked"], bundle, macro_env, target / MACRO_TARGET, {".wasm", ".rlib", ".rmeta"})
+    manifests = {pkg: Path(msg["manifest_path"]) for pkg, (msg, _) in built.items()
+                 if Path(msg["manifest_path"]) != bundle / "Cargo.toml"}
     by_manifest, files = {}, {}
     for pkg, features in macros.items():
         if pkg not in built or set(built[pkg][0]["features"]) != set(features):
             sys.exit(f"missing or mismatched WASI proc macro: {pkg} with features {features}")
         msg, paths = built[pkg]
+        paths = [path for path in paths if path.suffix == ".wasm"]
+        if not paths:
+            sys.exit(f"missing WASI proc macro module: {pkg}")
         by_manifest[str(Path(msg["manifest_path"]).parent)] = str(paths[0])
         files[pkg] = paths
     index = bundle / "index.json"
     index.write_text(json.dumps(by_manifest))
     env.update(RUSTC_WRAPPER=str(ROOT / "wasm_macros.py"), WEBSANDBOX_MACROS=str(index))
-    return files
+    return files, manifests
 
 
 def build_crates(tools, workspace, preset, tmp, jobs, plan):
@@ -188,17 +196,18 @@ def build_crates(tools, workspace, preset, tmp, jobs, plan):
     env["CARGO_ENCODED_RUSTFLAGS"] = "\x1f".join(flags)
     graph, = cargo_json(build, workspace, env, "--unit-graph", "-Zunstable-options")
     names, macros = selection(graph)
-    packages = {}
+    packages, manifests = {}, {}
     if macros:
-        packages = build_macros(tools, command, env, workspace, tmp, macros, graph)
+        packages, manifests = build_macros(tools, command, env, workspace, tmp, macros, graph)
         flags.append("-Zwasm-proc-macros")
         flags.extend(f"-Ldependency={paths[0].parent}" for paths in packages.values())
         env["CARGO_ENCODED_RUSTFLAGS"] = "\x1f".join(flags)
     libs = artifacts(build, workspace, env, target / TARGET, {".rlib", ".rmeta"})
-    for pkg, (_, paths) in libs.items():
+    for pkg, (msg, paths) in libs.items():
         if {p.suffix for p in paths} != {".rlib", ".rmeta"}:
             sys.exit(f"expected both code and metadata for {pkg}")
         packages[pkg] = paths
+        manifests[pkg] = Path(msg["manifest_path"])
 
     # Share generics in both directions: snippets link the instantiations
     # already compiled into the libraries. Only guest paths enter the plan.
@@ -215,4 +224,4 @@ def build_crates(tools, workspace, preset, tmp, jobs, plan):
         for path in paths:
             if files.setdefault(f"/deps/{path.name}", path) != path:
                 sys.exit(f"ambiguous library filename: {path.name}")
-    return files
+    return files, crate_notices.render(tools, command[0], env, workspace, manifests)

@@ -1,6 +1,7 @@
 """Stage the browser SDK and its runtime dependencies from a built toolchain."""
 
 import argparse
+import json
 from pathlib import Path
 import shutil
 import subprocess
@@ -10,23 +11,19 @@ import tempfile
 import tomllib
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from toolchain import RECIPES, ROOT, TARGET, Toolchain, sha256
+import notices
+from crate_notices import locked_crate
+from toolchain import RECIPES, ROOT, TARGET, Toolchain
 
 
-def build_decoder(tools, work, dest):
+def build_decoder(tools, packages, work, dest):
     # Cargo's unpacked sources may have been edited. Take both the decoder
     # and its license from the archive pinned by Wild's lockfile.
-    lock = tomllib.loads((tools.out / "wild/Cargo.lock").read_text())
-    package, = [p for p in lock["package"] if p["name"] == "zstd-sys"]
-    name = f"zstd-sys-{package['version']}"
-    archives = list(tools.out.glob(f"cargo-home/registry/cache/*/{name}.crate"))
-    if len(archives) != 1:
-        sys.exit(f"expected one cached {name}.crate under {tools.out}/cargo-home")
-    if sha256(archives[0]) != package["checksum"]:
-        sys.exit(f"{name}.crate does not match Wild's Cargo.lock")
-    with tarfile.open(archives[0]) as archive:
+    package, = [p for p in packages if p["name"] == "zstd-sys"]
+    source = locked_crate(tools, package)
+    with tarfile.open(source) as archive:
         archive.extractall(work, filter="data")
-    zstd = work / name / "zstd"
+    zstd = work / source.stem / "zstd"
     lib = zstd / "lib"
     common = ("debug", "entropy_common", "error_private", "fse_decompress", "xxhash", "zstd_common")
     decoder = ("huf_decompress", "zstd_ddict", "zstd_decompress", "zstd_decompress_block")
@@ -72,7 +69,11 @@ def main():
             f"--target={TARGET}", f"--remap-path-prefix={ROOT}=.", "-Ztranslate-remapped-path-to-local-path=no",
             "-o", (stage / "libwebsandbox.rlib").resolve(),
         ], cwd=ROOT, check=True)
-        build_decoder(tools, Path(tmp), stage)
+        packages = tomllib.loads((tools.out / "wild/Cargo.lock").read_text())["package"]
+        build_decoder(tools, packages, Path(tmp), stage)
+        licenses = stage / "licenses"
+        hashes = notices.stage(tools, "browser", licenses, packages, stage)
+        (stage / "notices.json").write_text(json.dumps(hashes, indent=2) + "\n")
         stage.rename(out)
     print(f"SDK ready: {out}")
 

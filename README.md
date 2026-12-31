@@ -13,13 +13,17 @@ instead of compiling Rust.
 ## Build one nightly
 
 The [first recipe](recipes/nightly-2026-12-16/recipe.toml) targets Linux
-x86-64 (GNU). Use Python 3.12+, Git, curl, a native C/C++ build environment,
-Node.js 22 and rustup with `nightly-2026-12-16` already installed. Use a
+x86-64 (GNU). Use Python 3.12+, Git, curl, GNU tar with xz, CMake 3.20+,
+Make, binutils (including `readelf`), a native C/C++ build environment,
+libxml2 (`libxml2.so.2`), zlib development files, Node.js 22 and rustup
+with `nightly-2026-12-16` already installed. Use a
 printable checkout path without whitespace, double quotes, backslashes, `:` or `=`.
 
 The build downloads Rust sources, submodules, bootstrap artifacts, crates,
-the WASI SDK, Wild and a small WASI host for the smoke test.
-Allow tens of GB of free space. Rust CI artifacts must still be available.
+Clang 22 build tools, the WASI SDK, Wild and a small WASI host for the smoke
+test. It builds native LLVM (X86 and WebAssembly), LLD and the LLVM runtimes
+from Rust's pinned LLVM sources. Allow tens of GB of free space and potentially
+several hours. The Rust bootstrap artifacts must still be available.
 
 ```sh
 python3 -I toolchain.py nightly-2026-12-16 -j 8
@@ -35,7 +39,8 @@ Rust libraries or procedural macros from another.
 | `rust/build/wasm32-wasip1-threads/stage2/bin/rustc.wasm` | Rust compiler with the Cranelift backend linked in |
 | `build-wild/wasm32-wasip1-threads/release/wild.wasm` | Linker, provided to the compiler as `wasm-ld` |
 | `rust/build/x86_64-unknown-linux-gnu/stage1/` | Native compiler and matching standard libraries for the host, WASI, threaded WASI and browser Wasm |
-| `recipe-sha256.json` | Hashes of the four recipe inputs, recorded only after the smoke test passes |
+| `clang/links/` | Native LLD input traces keyed by ELF build ID, used for packing only |
+| `recipe-sha256.json` | Hashes of the build inputs, recorded only after the smoke test passes |
 
 The last step runs the Wasm compiler and linker in Node, instantiates the
 resulting module and checks that `answer(41)` returns `42`. It tests neither
@@ -61,10 +66,18 @@ python3 -I release.py pack nightly-2026-12-16 -j 8
 ```
 
 [release.py](release.py) requires the build's `recipe-sha256.json` to match
-`recipe.toml`, `bootstrap.toml` and both patches. If the record is missing
-or the recipe changed, build a fresh toolchain. The packer also checks the
-upstream revisions, applied patches and retained Rust bootstrap configuration.
-Keep the browser-kernel checkout and Wild's lockfile and licenses unmodified.
+`toolchain.py`, `recipe.toml`, `bootstrap.toml`, `link.py` and both patches.
+If the record is missing or the recipe changed, build a fresh toolchain.
+The packer also checks the upstream revisions, applied patches and retained
+Rust bootstrap configuration.
+Keep browser-kernel and Wild's manifests, lockfile and license files
+unmodified. Retain the toolchain's Cargo cache, Rust submodules and `clang/links/`.
+The packer checks the native ELF dependencies and matches each build ID to
+the build linker's trace of objects and archive members. It requires LLVM
+startup objects, rejects GNU runtime inputs and checks for GCC runtime symbols
+in the binaries and native archives. These checks cover the kit, not the
+build tools or code in workspaces you bake later.
+
 It stages a fresh SDK, bakes and smoke-tests `std`, then writes two archives
 to `dist/`. Both archives use Zstandard level 9. The individual browser
 payload blobs inside use level 19. Packing does not rebuild Rust or Wild.
@@ -72,9 +85,17 @@ Use `-o` to choose a different **new** directory.
 
 `manifest.json` records the recipe, base payload ID, archive
 digests and sizes in bytes (`size` counts hard-linked files once; `stored`
-is the compressed size). `SHA256SUMS` covers the archives, manifest and
+is the compressed size), each kit's notice file digests and pending review
+items. `SHA256SUMS` covers both archives, the manifest and the standalone
 `THIRD-PARTY-NOTICES.txt`. This is local packaging, not publication or
 [clearance to redistribute the binaries](THIRD_PARTY.md#binary-distribution).
+
+[notices.py](notices.py) checks the recipe and collected third-party files
+against the [nightly inventory](recipes/nightly-2026-12-16/notices.toml).
+This pins Rust's generated inventories and supplemental file notices, Wild's
+target packages, features and license texts, and runtime notices including
+the host's glibc license. A missing or changed input stops staging; a matching
+inventory is not a legal review.
 
 ### Reference build and clean verification
 
@@ -105,9 +126,11 @@ trusted revision. By default it runs both containers on one `ubuntu-24.04`
 runner and uploads **nothing**. It doesn't tag, push or publish a release.
 
 **Leave `transfer` off until [binary redistribution is cleared](THIRD_PARTY.md#binary-distribution).**
-Turning it on uploads the five files as a **publicly downloadable** Actions
-artifact with one-day retention. A separate job downloads that artifact
-by ID and runs the verifier on a fresh runner.
+The workflow verifies extraction and the generated sites **before** any
+upload. It refuses public transfer while the candidate manifest lists
+pending redistribution checks. Once cleared, opting in uploads the five
+files as a **publicly downloadable** Actions artifact with one-day retention.
+A second runner downloads that artifact by ID and verifies it independently.
 
 The log shows free bytes before checkout. The [sampler](.github/candidate.py)
 starts before Docker image preparation in each job, after checkout and any
@@ -135,6 +158,8 @@ tar -C kit -xf websandbox-toolchain-linux-x86_64.tar.zst
 The archives install disjoint files under `kit/websandbox/`. The browser
 archive alone includes the [SDK](#use-the-browser-sdk), a ready-to-serve
 `build/payloads/plain/` (compiler, linker and `std`), and the mdBook adapter.
+Keep each kit's `licenses/browser/` or `licenses/host/` directory intact;
+open its `index.html` for the applicable texts and source attachments.
 With Python 3.12+ and mdBook 0.5.4:
 
 ```sh
@@ -143,8 +168,9 @@ python3 -I mdbook.py /path/to/book presets/plain.toml -o /path/to/new-site
 ```
 
 Add the matching host archive to bake a [preset](#write-a-preset) from a
-locked workspace. Use a writable Linux x86-64 GNU directory with the same
-path restrictions as a source build. Have Node.js 22, `zstd`, a native host
+locked workspace. Use Linux x86-64 with system glibc and zlib compatible with
+the builder, and a writable directory with the same path restrictions as a
+source build. Have Node.js 22, `zstd`, a native host
 linker (`cc`), and rustup with the recipe's nightly installed. Cargo comes
 from that nightly; the native compiler, LLVM, WASI linker, sysroots and Node
 runner come from the kit. Cargo fetches workspace dependencies on first use.
@@ -172,7 +198,8 @@ python3 -I tests/release.py dist --workspace build/nightly-2026-12-16/wild
 The [test](tests/release.py) checks the checksums, extracts into a temporary
 directory, builds the plain book with the browser archive alone, then bakes
 `linker-utils` with the `paste` procedural macro. It runs both books in
-Chromium and checks that mismatched inputs are rejected. For a separate
+Chromium, checks the notices after extraction and on both sites, and
+rejects missing notices and mismatched inputs. For a separate
 machine, bring the two `presets/linker-utils.*` files with the test script
 in the same relative layout and supply the pinned Wild checkout as input.
 
@@ -217,6 +244,9 @@ Copy [linker-utils.toml](presets/linker-utils.toml) and set:
   without host imports. Exercise the dependencies as in the
   [macro example](presets/linker-utils.rs) or [Clumsy example](presets/clumsy.rs).
   Without this field the test exercises only `std`.
+- `notices`: optional path relative to the preset to a UTF-8 text file with
+  extra credits, license terms or source instructions for the baked crates.
+  Supply it with `packages`, for example `notices = "crate-credits.txt"`.
 
 The [crate builder](crates.py) reads Cargo's locked unit graph, then uses
 the matching native compiler to build the target libraries. It builds
@@ -232,6 +262,24 @@ execute on the host. Use trusted inputs. Libraries must support browser Wasm,
 and macros must work with the compiler's limited WASI host. A passing test
 doesn't establish compatibility with every API in a crate.
 
+### Review baked crate notices
+
+Every bake with `packages` writes `CRATE-NOTICES.txt` next to `manifest.json`.
+The [collector](crate_notices.py) follows the browser libraries and WASI
+proc macros Cargo actually builds, including their target dependencies.
+It skips host-only build dependencies and unused lockfile entries. It reads
+registry notices from cached `.crate` archives checked against `Cargo.lock`.
+For local and Git packages it reads Cargo's inherited license metadata,
+`license-file`, standard package and workspace notices such as `LICENSE-MIT`,
+`NOTICE`, `REUSE.toml` and `THIRD_PARTY.md`, and `LICENSES/` contents.
+Review these files as **public text** before distributing the payload.
+
+Check the output, including any missing declarations or texts flagged by the
+baker. It does not determine redistribution rights, inspect generated code
+or individual source headers, or provide corresponding source for you. Use
+`notices` for missing or nonstandard material and rebake. Supply any required
+sources separately. The compiler and SDK have their own [binary notices](THIRD_PARTY.md#binary-distribution).
+
 ### What a host loads
 
 `manifest.json` describes the programs (`rustc`, `wasm-ld`), files keyed by
@@ -239,6 +287,8 @@ guest path, compiler `args` and `env`, source and output paths, target and
 recipe identity. Each program or file names a `blobs/<sha256>.zst` frame by
 the hash of its compressed bytes. `size` is the unpacked byte count; `stored`
 counts compressed bytes, counting each blob once in the manifest total.
+For additional crates, `crate_notices_sha256` binds the notice file to
+the payload ID. The text is not a guest file or part of the blob totals.
 
 Mount the files at their guest paths, create `/work`, write the snippet to
 `source`, register `wasm-ld` and run `rustc` with the supplied `args` and `env`.
@@ -250,8 +300,10 @@ a browser UI, a snippet wrapper or an mdBook integration.
 After building the nightly and baking a preset, stage the JavaScript modules,
 Rust entry point, WASI host and Zstandard decoder. [sdk.py](sdk.py) uses the
 matching stage 1 Rust compiler and WASI SDK. Keep the toolchain's Cargo
-cache: staging verifies the cached `zstd-sys` crate against Wild's lockfile
-and extracts its decoder sources and license. No npm install or bundler is needed.
+cache: staging resolves Wild's locked target graph offline and checks the
+cached crates against the lockfile, including the `zstd-sys` decoder sources.
+The staged SDK includes `licenses/` and its file digests in `notices.json`.
+No npm install or bundler is needed.
 
 ```sh
 python3 -I sdk.py nightly-2026-12-16
@@ -430,6 +482,12 @@ links to the **generated HTML**, not the Markdown. Use the standard HTML
 renderer and a new output directory. `--sdk` and `--payload` override the
 default staged directories. Rebuild the SDK when its source changes.
 
+The adapter verifies the SDK notices under `websandbox/licenses/browser/`
+and any [baked crate notices](#review-baked-crate-notices) in the payload.
+Each runnable block links to both through **Third-party licenses** at
+`websandbox/licenses/`, without downloading the compiler. Keep the applicable
+notices accessible in custom deployments too.
+
 Mark examples explicitly. Supply `fn main()` yourself, optionally hidden
 with mdBook's `# ` prefix. This keeps compiler line numbers identical to the
 editor's, without guessing which runtime a fragment needs.
@@ -501,11 +559,18 @@ on failure or if it finds no examples.
 3. Resolve upstream changes in the new recipe. Check Cranelift against
    `clif-to-wasm`, the proc-macro bridge and the Wild export handling. Keep
    the Rust lockfile changes in the patch in sync with its manifests.
-   `bootstrap.toml` uses `@SDK@` for the local SDK path.
-4. Run the full build, then retarget a preset and exercise the new nightly's
-   Cargo graph, library artifacts and macro loading with a bake. Stage the
-   matching browser SDK and run its browser check. Review
-   [third-party sources and notices](THIRD_PARTY.md) before distributing binaries.
+   `bootstrap.toml` uses `@SDK@` for the local WASI SDK and `@CLANG@` for
+   the private native toolchain. Keep the Clang pin, resource directory,
+   native link driver and archive checks in sync.
+4. Build the toolchain. Review its [third-party sources](THIRD_PARTY.md)
+   and file-level notices before updating the recipe's `notices/` texts
+   and `notices.toml` digests. Check the builder's glibc startup objects
+   against the native link traces. Review changed features, exceptions and
+   source obligations, not just license names. Keep unresolved checks in
+   `pending`. Do not carry clearance from another recipe forward.
+5. Retarget a preset and exercise the new nightly's Cargo graph, library
+   artifacts and macro loading with a bake. Stage the matching browser SDK
+   and run its browser check.
 
 ## License
 

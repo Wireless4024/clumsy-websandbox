@@ -92,7 +92,11 @@ function mount(config) {
       this.status = element("span", "snippet-status");
       this.status.setAttribute("role", "status");
       const bar = element("div", "snippet-bar");
-      bar.append(this.runButton, this.editButton, this.resetButton, this.status, this.forgetButton);
+      const licenses = element("a", "snippet-licenses", "Third-party licenses");
+      licenses.href = new URL("./licenses/", import.meta.url);
+      licenses.target = "_blank";
+      licenses.rel = "noopener";
+      bar.append(this.runButton, this.editButton, this.resetButton, this.status, this.forgetButton, licenses);
       this.output = element("div", "snippet-output");
       this.output.hidden = true;
       this.box.append(this.pre, bar, this.output);

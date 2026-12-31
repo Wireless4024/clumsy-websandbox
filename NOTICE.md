@@ -15,8 +15,10 @@ See `THIRD_PARTY.md` in the source tree for the upstream revisions and changes.
 
 ## Staged browser SDK
 
-Keep this notice and the license files with the SDK. A compiler or crate
-payload is a separate distribution with its own licensing requirements.
+Keep this notice, the SDK license files and the browser license directory
+together. See its `index.html` for the compiler and linker notices, including
+the MPL-2.0 source for `colored`. For additional baked crates, keep the
+payload's `CRATE-NOTICES.txt` and supply any required sources as well.
 
 - `kernel/` contains browser-kernel under Apache-2.0 (see `kernel/LICENSE`).
 - `libwebsandbox.rlib` includes standard library code from the Rust Project

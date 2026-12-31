@@ -5,6 +5,18 @@ const { chromium } = require("playwright");
 
 async function checkBook(paths) {
   const { examples, exampleLine } = await import("./websandbox/run-snippets.js");
+  if (examples(document).length) {
+    const link = document.querySelector(".snippet-bar a.snippet-licenses");
+    const index = link && await fetch(link.href);
+    if (link?.textContent !== "Third-party licenses" || !index.ok) {
+      throw new Error("Missing WebSandbox license link or index");
+    }
+    const doc = new DOMParser().parseFromString(await index.text(), "text/html");
+    for (const anchor of doc.querySelectorAll("a[href]")) {
+      const url = new URL(anchor.getAttribute("href"), index.url);
+      if (!(await fetch(url)).ok) throw new Error(`Missing license document: ${url}`);
+    }
+  }
   const { WebSandbox } = await import("./websandbox/sdk/websandbox.js");
   const sandbox = await WebSandbox.load("./websandbox/payload/");
   let total = 0, failed = 0;
@@ -59,7 +71,7 @@ async function checkBook(paths) {
 
 async function main(site, url) {
   const paths = readdirSync(site, { recursive: true })
-    .filter(path => path.endsWith(".html") && path !== "print.html")
+    .filter(path => path.endsWith(".html") && path !== "print.html" && !path.startsWith("websandbox/"))
     .sort().map(path => path.split("/").map(encodeURIComponent).join("/"));
   const browser = await chromium.launch({ headless: true });
   try {

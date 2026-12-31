@@ -9,6 +9,7 @@ RUN test "$(dpkg --print-architecture)" = amd64 \
       > /etc/apt/sources.list \
     && apt-get update \
     && apt-get install -y --no-install-recommends python3 build-essential cmake pkg-config xz-utils zstd \
+       binutils libxml2 zlib1g-dev \
     && rm -rf /var/lib/apt/lists/*
 
 ENV NIGHTLY=nightly-2026-12-16 RUSTUP_HOME=/opt/rustup CARGO_HOME=/opt/cargo PATH=/opt/cargo/bin:${PATH}
@@ -41,7 +42,8 @@ CMD ["python3", "-I", "-B", "tests/release.py", "/candidate", "--workspace", "wi
 
 # Run the expensive build in a disposable container, not an image layer.
 FROM tools AS builder
-COPY recipes/${NIGHTLY}/*.toml recipes/${NIGHTLY}/*.patch recipes/${NIGHTLY}/
+COPY recipes/${NIGHTLY}/*.toml recipes/${NIGHTLY}/*.patch recipes/${NIGHTLY}/link.py recipes/${NIGHTLY}/
+COPY recipes/${NIGHTLY}/notices/ recipes/${NIGHTLY}/notices/
 COPY sdk/ sdk/
 COPY mdbook/ mdbook/
 COPY tests/book.cjs tests/browser.html tests/serve.py tests/

@@ -14,7 +14,7 @@ import tomllib
 # Python -I deliberately leaves the script directory out of the import path.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from crates import build_crates
-from toolchain import RECIPES, ROOT, SMOKE, STD_DIR, TARGET, Toolchain, smoke_test, snippet_plan
+from toolchain import RECIPES, ROOT, SMOKE, STD_DIR, TARGET, Toolchain, sha256, smoke_test, snippet_plan
 
 
 BASE = ROOT / "build/payloads/plain"
@@ -104,7 +104,7 @@ def main():
     if args.jobs < 1:
         parser.error("use a positive job count")
     preset = tomllib.loads(args.preset.read_text())
-    unknown = preset.keys() - {"nightly", "packages", "features", "default-features", "test"}
+    unknown = preset.keys() - {"nightly", "packages", "features", "default-features", "test", "notices"}
     if unknown:
         parser.error(f"unknown preset keys: {sorted(unknown)}")
     if not isinstance(preset.get("nightly"), str) or preset["nightly"] not in RECIPES:
@@ -120,8 +120,15 @@ def main():
     if preset.get("packages"):
         if not args.workspace or not all((args.workspace / f).is_file() for f in ("Cargo.toml", "Cargo.lock")):
             parser.error("packages require --workspace with Cargo.toml and Cargo.lock")
-    elif args.workspace or {"features", "default-features"}.intersection(preset):
-        parser.error("workspace and feature selection require packages")
+    elif args.workspace or {"features", "default-features", "notices"}.intersection(preset):
+        parser.error("workspace, features and notices require packages")
+    supplement = ""
+    if "notices" in preset:
+        if not isinstance(preset["notices"], str) or not preset["notices"]:
+            parser.error("notices must be a path to additional crate notices")
+        supplement = (args.preset.parent / preset["notices"]).read_bytes().decode()
+        if not supplement.strip():
+            parser.error("empty crate notices file")
     code = (args.preset.parent / preset["test"]).read_text() if "test" in preset else SMOKE
     tools = Toolchain(preset["nightly"])
     base = release_base(tools)
@@ -138,11 +145,19 @@ def main():
     with tempfile.TemporaryDirectory(dir=ROOT / "build") as work:
         tmp = Path(work)
         if args.workspace:
-            files.update(build_crates(tools, args.workspace.resolve(), preset, tmp, args.jobs, plan))
+            libraries, notices = build_crates(tools, args.workspace.resolve(), preset, tmp, args.jobs, plan)
+            files.update(libraries)
         # Never expose a half-built payload as the requested output.
         out.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=out.parent) as stage:
             payload = Path(stage) / "payload"
+            if args.workspace:
+                payload.mkdir()
+                if supplement:
+                    notices += "\n=== Additional notices from the preset author ===\n\n" + supplement
+                path = payload / "CRATE-NOTICES.txt"
+                path.write_text(notices, encoding="utf-8")
+                plan["crate_notices_sha256"] = sha256(path)
             pack(payload, tools, files, plan, args.jobs, base)
             verify(tools.kernel, payload, tmp / "unpacked", code)
             payload.rename(out)
@@ -152,5 +167,5 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (OSError, tomllib.TOMLDecodeError, subprocess.CalledProcessError) as error:
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
         sys.exit(str(error))

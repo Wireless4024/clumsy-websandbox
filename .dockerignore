@@ -7,8 +7,10 @@
 !THIRD_PARTY.md
 !bake.py
 !check_pages.py
+!crate_notices.py
 !crates.py
 !mdbook.py
+!notices.py
 !release.py
 !sdk.py
 !toolchain.py
