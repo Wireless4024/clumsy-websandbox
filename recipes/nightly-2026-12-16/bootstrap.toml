@@ -11,6 +11,9 @@ link-shared = true
 use-libcxx = true
 static-libstdcpp = false
 libzstd = false
+# LLD skips section GC even with plugins off. Enable it just for this tool
+# so the host linker can discard glibc's unused _IO_stdin_used marker.
+build-config = { LLVM_lld_LINKER_FLAGS = "-Wl,--gc-sections" }
 
 [rust]
 codegen-backends = ["llvm"]
