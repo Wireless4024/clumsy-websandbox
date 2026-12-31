@@ -156,8 +156,11 @@ for Rust and its dependencies, wasi-libc, LLVM Support and runtimes, and
 Symbolic. The extracts identify their upstream revisions and paths.
 Headers are grouped by source with whitespace normalized.
 
-**Local candidates are not cleared for redistribution.** Review the final
-binary pair and its notices before clearing `pending` in `notices.toml`.
+**Local builds are not cleared for redistribution.** Every candidate carries
+the recipe's `pending` checks. Review the exact archives, native link inputs,
+notices and source attachments before recording a pair in `[reviewed]` in
+`notices.toml`. Only the [finalized release](README.md#prepare-a-reviewed-release)
+resolves those checks. Do not clear them for other builds of the same recipe.
 
 ### Additional baked crates
 

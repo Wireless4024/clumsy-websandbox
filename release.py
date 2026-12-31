@@ -1,10 +1,12 @@
-"""Build or pack local WebSandbox candidates. This does not publish a release."""
+"""Build, pack or finalize a reviewed WebSandbox pair locally. Never upload it."""
 
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -14,6 +16,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import notices
 from crates import MACRO_TARGET
 from toolchain import HOST, RECIPES, ROOT, TARGET, Toolchain, bootstrap_config, phase, run, sha256
+
+HOST_KIT = "websandbox-toolchain-linux-x86_64.tar.zst"
+BROWSER_KIT = "websandbox-browser.tar.zst"
+NOTICE = "THIRD-PARTY-NOTICES.txt"
+ASSETS = (HOST_KIT, BROWSER_KIT, NOTICE, "manifest.json", "SHA256SUMS")
 
 
 def check_recipe(tools):
@@ -208,47 +215,131 @@ def pack(tools, work, jobs):
     dist.mkdir()
     hashes = {"host": notices.stage(tools, "host", work / "host"),
               "browser": json.loads((work / "sdk/notices.json").read_text())}
-    notice = dist / "THIRD-PARTY-NOTICES.txt"
+    notice = dist / NOTICE
     notice.write_bytes((work / "browser" / notice.name).read_bytes())
     assets = {}
-    for kind, name, files in (("host", "websandbox-toolchain-linux-x86_64.tar.zst", host_files(tools, recipe)),
-                              ("browser", "websandbox-browser.tar.zst", browser)):
+    for kind, name, files in (("host", HOST_KIT, host_files(tools, recipe)), ("browser", BROWSER_KIT, browser)):
         licenses = work / kind
         assets[name] = archive(dist / name, [*files, (licenses, f"licenses/{kind}")], jobs)
         assets[name]["notices"] = hashes[kind]
-    manifest = dist / "manifest.json"
-    manifest.write_text(json.dumps({
+    write_metadata(dist, {
         "format": 1, "nightly": tools.nightly, "host": HOST, "target": TARGET,
         "recipe": tools.pins, "base": base, "archives": assets,
         "recipe_sha256": inputs,
         "redistribution_pending": notices.inventory(tools)["pending"],
-    }, sort_keys=True, indent=2) + "\n")
-    with (dist / "SHA256SUMS").open("w") as sums:
-        for name, asset in assets.items():
-            print(asset["sha256"], name, sep="  ", file=sums)
-        for path in (manifest, notice):
-            print(sha256(path), path.name, sep="  ", file=sums)
+    })
     return dist
+
+
+def file_hashes(manifest, digest):
+    archives = manifest["archives"]
+    hashes = {name: archives[name]["sha256"] for name in (HOST_KIT, BROWSER_KIT)}
+    hashes["manifest.json"] = digest
+    hashes[NOTICE] = archives[BROWSER_KIT]["notices"][NOTICE]
+    if archives[HOST_KIT]["notices"][NOTICE] != hashes[NOTICE]:
+        sys.exit("host and browser disagree on the notice attachment")
+    return hashes
+
+
+def checksum_bytes(hashes):
+    return "".join(f"{value}  {name}\n" for name, value in hashes.items()).encode()
+
+
+def write_metadata(dist, manifest):
+    data = (json.dumps(manifest, sort_keys=True, indent=2) + "\n").encode()
+    digest = hashlib.sha256(data).hexdigest()
+    (dist / "manifest.json").write_bytes(data)
+    (dist / "SHA256SUMS").write_bytes(checksum_bytes(file_hashes(manifest, digest)))
+    return digest
+
+
+class ReviewedPair:
+    """The recipe owner pins both sides of the candidate → release metadata change."""
+
+    def __init__(self, tools):
+        self.tools = tools
+        self.inventory = notices.inventory(tools)
+        if "reviewed" not in self.inventory:
+            sys.exit(f"{tools.nightly}: no reviewed pair")
+        record = self.inventory["reviewed"]
+        self.release = {key: record[key] for key in ("tag", "source_commit", "candidate_manifest_sha256")}
+        self.release["resolved"] = self.inventory["pending"]
+        self.final_digest = record.get("manifest_sha256")
+
+    def check(self, dist, *, finalized):
+        # A different build can supply perfectly consistent checksums of its own.
+        # Authenticate the manifest before trusting anything it describes.
+        raw = (dist / "manifest.json").read_bytes()
+        digest = hashlib.sha256(raw).hexdigest()
+        if digest != (self.final_digest if finalized else self.release["candidate_manifest_sha256"]):
+            sys.exit("manifest does not match the reviewed pair")
+        manifest = json.loads(raw)
+        if (manifest["nightly"] != self.tools.nightly or manifest["recipe"] != self.tools.pins
+                or manifest["recipe_sha256"] != self.inventory["recipe"]):
+            sys.exit("reviewed pair does not match the current recipe")
+        if finalized:
+            if manifest["redistribution_pending"] != [] or manifest.get("release") != self.release:
+                sys.exit("missing or mismatched redistribution clearance")
+        elif "release" in manifest or manifest["redistribution_pending"] != self.release["resolved"]:
+            sys.exit("candidate review requirements changed")
+        hashes = file_hashes(manifest, digest)
+        sums = checksum_bytes(hashes)
+        if (dist / "SHA256SUMS").read_bytes() != sums:
+            sys.exit("SHA256SUMS does not cover the reviewed files")
+        hashes["SHA256SUMS"] = hashlib.sha256(sums).hexdigest()
+        for kind, name in (("host", HOST_KIT), ("browser", BROWSER_KIT)):
+            entry = manifest["archives"][name]
+            pins = self.inventory["common"] | self.inventory[kind]
+            if not pins.items() <= entry["notices"].items():
+                sys.exit(f"{kind} notice inventory changed")
+            if (dist / name).stat().st_size != entry["stored"] or sha256(dist / name) != hashes[name]:
+                sys.exit(f"{name}: does not match the reviewed archive")
+        if sha256(dist / NOTICE) != hashes[NOTICE]:
+            sys.exit("notice attachment does not match the reviewed pair")
+        return manifest, hashes
+
+    def prepare(self, source, work):
+        if {p.name for p in source.iterdir()} != set(ASSETS):
+            sys.exit("expected just the five candidate files")
+        # Check the copies, not just the originals. Never edit the retained set.
+        dist = work / "dist"
+        dist.mkdir()
+        for name in ASSETS:
+            shutil.copyfile(source / name, dist / name)
+        manifest, _ = self.check(dist, finalized=False)
+        digest = write_metadata(dist, manifest | {"release": self.release, "redistribution_pending": []})
+        if digest != self.final_digest:
+            sys.exit(f'review the finalized manifest before staging; manifest_sha256 = "{digest}"')
+        return dist
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["build", "pack"],
-                        help="build a fresh toolchain and pack it, or pack an existing build")
-    parser.add_argument("nightly", choices=sorted(RECIPES))
-    parser.add_argument("-o", "--output", type=Path, default=ROOT / "dist", help="new directory (default: dist)")
-    parser.add_argument("-j", "--jobs", default=8, type=int)
+    commands = parser.add_subparsers(dest="command", required=True)
+    for name, help_text in (("build", "build and pack a fresh toolchain"), ("pack", "pack an existing build"),
+                            ("prepare", "finalize a reviewed candidate without rebuilding")):
+        command = commands.add_parser(name, help=help_text)
+        command.add_argument("nightly", choices=sorted(RECIPES))
+        command.add_argument("-o", "--output", type=Path, default=ROOT / "dist", help="new directory (default: dist)")
+        if name == "prepare":
+            command.add_argument("candidate", type=Path, help="directory containing the five original files")
+        else:
+            command.add_argument("-j", "--jobs", default=8, type=int)
     args = parser.parse_args()
-    if args.jobs < 1:
+    if args.command != "prepare" and args.jobs < 1:
         parser.error("jobs must be positive")
     if args.output.exists():
         parser.error(f"{args.output} already exists; choose a new directory")
     args.output.parent.mkdir(parents=True, exist_ok=True)
+    tools = Toolchain(args.nightly)
     with tempfile.TemporaryDirectory(dir=args.output.parent) as tmp:
-        if args.command == "build":
-            run(sys.executable, "-I", "-B", ROOT / "toolchain.py", args.nightly, "-j", str(args.jobs))
-        pack(Toolchain(args.nightly), Path(tmp), args.jobs).rename(args.output)
-    print(f"Local candidate ready: {args.output}")
+        if args.command == "prepare":
+            ReviewedPair(tools).prepare(args.candidate, Path(tmp)).rename(args.output)
+        else:
+            if args.command == "build":
+                run(sys.executable, "-I", "-B", ROOT / "toolchain.py", args.nightly, "-j", str(args.jobs))
+            pack(tools, Path(tmp), args.jobs).rename(args.output)
+    print(f"Local files ready: {args.output}")
 
 
 if __name__ == "__main__":

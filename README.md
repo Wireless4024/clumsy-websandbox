@@ -7,8 +7,9 @@ Rust crates into a payload a host can load without Cargo. The
 a book, a Clumsy checkout or a server that executes code. The optional
 [mdBook adapter](#run-examples-in-mdbook) adds an editor and Run button.
 
-Already have a pair of local archives? [Extract them](#use-the-archives)
-instead of compiling Rust.
+With a [release or local archives](#use-the-archives), skip the compiler
+build. Maintainers can [prepare a reviewed release](#prepare-a-reviewed-release)
+without repacking either archive.
 
 ## Build one nightly
 
@@ -129,20 +130,15 @@ access. The pins don't guarantee that upstream build artifacts stay available.
 
 ### Measure a candidate on GitHub Actions
 
-Run [WebSandbox candidate](.github/workflows/candidate.yml) manually on a
-trusted revision. By default it runs both containers on one `ubuntu-24.04`
-runner and uploads **nothing**. It doesn't tag, push or publish a release.
+Run [WebSandbox release](.github/workflows/candidate.yml) manually with the
+default `build` operation and no draft ID. It builds, packs and verifies on
+one `ubuntu-24.04` runner, **without uploading anything**. This measures a
+new build, not the files selected for publication. Keep a local build and
+its log for the binary review.
 
-**Leave `transfer` off until [binary redistribution is cleared](THIRD_PARTY.md#binary-distribution).**
-The workflow verifies extraction and the generated sites **before** any
-upload. It refuses public transfer while the candidate manifest lists
-pending redistribution checks. Once cleared, opting in uploads the five
-files as a **publicly downloadable** Actions artifact with one-day retention.
-A second runner downloads that artifact by ID and verifies it independently.
-
-The log shows free bytes before checkout. The [sampler](.github/candidate.py)
-starts before Docker image preparation in each job, after checkout and any
-artifact download. The log and job summary report elapsed times, archive
+The build and verification jobs log free bytes before checkout. The
+[sampler](.github/candidate.py) starts before Docker image preparation,
+after checkout and any draft download. The job summary and log show elapsed times, archive
 sizes, and initial and minimum available bytes. The sampler counts each
 filesystem once across the workspace, temporary directories and container storage. The
 builder marks its current phase in `/out/phase` so the largest observed
@@ -150,7 +146,73 @@ drop can be matched to a build step. One-second samples of free space and
 Linux `MemAvailable` include other runner activity and can miss short peaks;
 they aren't exact compiler memory use or a guarantee that a runner will fit.
 
+### Prepare a reviewed release
+
+Start with the five files from **one** [verified build](#reference-build-and-clean-verification).
+Complete the [binary review](THIRD_PARTY.md#binary-distribution) for those
+bytes. The nightly's [notice inventory](recipes/nightly-2026-12-16/notices.toml)
+pins the source commit, proposed tag and original and final manifest
+SHA-256 values in `[reviewed]`. A new build of the same
+commit can have different hashes. It does not inherit clearance.
+
+```sh
+python3 -I release.py prepare nightly-2026-12-16 build/candidate/dist -o dist
+```
+
+`prepare` works offline. It copies the reviewed archives and notice attachment
+unchanged to a **new** directory. Only `manifest.json` and `SHA256SUMS` change.
+The release manifest records the original manifest digest, resolved review,
+source commit and tag, with an empty `redistribution_pending` list. The review
+notice inside the kits applies to local candidates; keep it intact.
+
+For a new pair, review the candidate before updating `[reviewed]`. Leave out
+`manifest_sha256` initially: `prepare` reports the expected final digest and
+stops without installing output. Review the metadata change, pin the digest,
+then run `prepare` with the completed record. Keep the workflow's `NIGHTLY`
+and the Dockerfile's verifier inputs on the same recipe.
+
+Run `python3 -I tests/promotion.py dist` for an offline check of the five
+files and the [draft checks](.github/draft.py) with simulated GitHub responses.
+
+**Staging uploads files to GitHub.** Only after approval, create an unpublished
+draft targeting the **build commit**, not the later workflow commit. Use an
+unused tag. For example:
+
+```sh
+repo=Wireless4024/clumsy-websandbox
+python3 -I tests/promotion.py dist &&
+gh release create v0.1.0 --repo "$repo" --draft --target 3dde9c813a2e7865153e8e5adcfc4917dc818b9b \
+  --title 'WebSandbox v0.1.0' \
+  --notes 'Rust nightly-2026-12-16. Linux x86-64 GNU prebaker and browser SDK. Keep both license directories; see THIRD-PARTY-NOTICES.txt.' \
+  dist/websandbox-toolchain-linux-x86_64.tar.zst dist/websandbox-browser.tar.zst \
+  dist/manifest.json dist/THIRD-PARTY-NOTICES.txt dist/SHA256SUMS
+gh api "repos/$repo/releases" --jq '.[] | select(.draft) | [.id, .tag_name, .target_commitish]'
+```
+
+From `main`, dispatch [WebSandbox release](.github/workflows/candidate.yml)
+with `operation=verify` and the numeric `draft_id`. The fresh runner checks
+the tag, commit, five asset identities, pinned manifest, notices and checksums
+before running the [archive test](#test-an-archive-pair) in the verifier
+container. It neither rebuilds the pair nor uploads an Actions artifact.
+
+**Publication is a separate decision.** Only with approval, dispatch
+`operation=publish` for that ID. This repeats verification. A dependent job
+rechecks the draft text, tag, target and asset IDs, sizes and digests before
+publishing that draft. Keep the draft and tag untouched throughout: the final
+GitHub read and update are not atomic. If publication is interrupted, inspect
+the release and tag before doing anything else.
+
 ### Use the archives
+
+After publication, pin a version rather than `latest`. For example, download
+the five v0.1.0 assets into a new directory and check the checksum file against
+the reviewed value:
+
+```sh
+gh release download v0.1.0 --repo Wireless4024/clumsy-websandbox --dir downloads &&
+cd downloads &&
+echo '530c8d9ea9814d391759341c246d1802c7746b788f666df1059fb5595631ea45  SHA256SUMS' | sha256sum --check --strict
+```
 
 Use trusted inputs. A checksum checks for corruption, not who built the
 archive. From the directory containing the five files, extract into a **new**
