@@ -42,6 +42,8 @@ CMD ["python3", "-I", "-B", "tests/release.py", "/candidate", "--workspace", "wi
 
 # Run the expensive build in a disposable container, not an image layer.
 FROM tools AS builder
+COPY package.json package-lock.json tsconfig.json ./
+RUN npm ci --ignore-scripts --no-audit --no-fund
 COPY recipes/${NIGHTLY}/*.toml recipes/${NIGHTLY}/*.patch recipes/${NIGHTLY}/link.py recipes/${NIGHTLY}/
 COPY recipes/${NIGHTLY}/notices/ recipes/${NIGHTLY}/notices/
 COPY sdk/ sdk/

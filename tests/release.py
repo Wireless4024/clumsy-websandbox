@@ -64,6 +64,9 @@ def check(work, dist, workspace):
     page.write_text('# Example\n\n```rust,runnable\nfn main() { assert_eq!(6 * 7, 42); }\n```\n')
     # The browser archive alone can build the plain book.
     run(*python("mdbook.py", "book", "websandbox/presets/plain.toml", "-o", "plain"))
+    for name in ("websandbox.d.ts", "plugin.d.ts"):
+        if not (work / "plain/websandbox/sdk" / name).stat().st_size:
+            sys.exit(f"empty browser declaration: {name}")
     plain = work / "plain/websandbox/licenses"
     check_notices(plain / "browser", "browser", browser)
     links = (plain / "index.html").read_text()

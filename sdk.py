@@ -16,6 +16,22 @@ from crate_notices import locked_crate
 from toolchain import RECIPES, ROOT, TARGET, Toolchain
 
 
+def build_scripts(work, stage):
+    # Build both halves together. The archive and mdBook consumers need no npm,
+    # and a locally edited adapter cannot drift from the SDK it was built with.
+    tsc = ROOT / "node_modules/.bin/tsc"
+    if not tsc.is_file():
+        sys.exit("install the WebSandbox development tools with npm ci --ignore-scripts")
+    subprocess.run([tsc, "--outDir", work.resolve()], cwd=ROOT, check=True)
+    for name in ("websandbox.js", "websandbox.d.ts", "plugin.d.ts", "compiler.js", "payload.js", "snippet.js"):
+        shutil.copyfile(work / "sdk" / name, stage / name)
+    adapter = stage / "mdbook"
+    adapter.mkdir()
+    for script in (work / "mdbook").glob("*.js"):
+        shutil.copyfile(script, adapter / script.name)
+    shutil.copyfile(ROOT / "mdbook/run-snippets.css", adapter / "run-snippets.css")
+
+
 def build_decoder(tools, packages, work, dest):
     # Cargo's unpacked sources may have been edited. Take both the decoder
     # and its license from the archive pinned by Wild's lockfile.
@@ -60,8 +76,7 @@ def main():
         (stage / "base.json").write_text("null\n")
         for name in ("kernel.js", "fs.js", "browser-host.js", "thread-worker.js", "LICENSE"):
             shutil.copyfile(tools.kernel / name, stage / "kernel" / name)
-        for name in ("websandbox.js", "compiler.js", "payload.js", "snippet.js"):
-            shutil.copyfile(ROOT / "sdk" / name, stage / name)
+        build_scripts(Path(tmp) / "js", stage)
         for name in ("NOTICE.md", "LICENSE-MIT", "LICENSE-APACHE"):
             shutil.copyfile(ROOT / name, stage / name)
         subprocess.run([

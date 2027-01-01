@@ -31,6 +31,10 @@ patches we use the [Apache-2.0](LICENSE-APACHE) option.
   (Apache-2.0 OR MIT): [wild.patch](recipes/nightly-2026-12-16/wild.patch)
   changes `libwild/src/{args/wasm,platform,resolution,symbol_db}.rs` so a
   required Wasm export can pull its definition out of an archive.
+- [TypeScript 5.9.3](https://github.com/microsoft/TypeScript/tree/v5.9.3)
+  (Apache-2.0) compiles the first-party SDK and mdBook adapter and emits
+  their public declarations. The compiler is a build tool, not part of the
+  browser runtime or the distributed archives.
 
 ## Browser runtime
 

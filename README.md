@@ -51,7 +51,8 @@ inputs, not an isolation boundary for running other people's projects.
 ## Build and pack a local candidate
 
 Start with the [native prerequisites](#build-one-nightly) and `zstd` on
-`PATH`. For a fresh build, run **one** command:
+`PATH`. Run `npm ci --ignore-scripts` in the checkout to install the locked
+TypeScript compiler for SDK staging. For a fresh build, run:
 
 ```sh
 python3 -I release.py build nightly-2026-12-16 -j 4
@@ -217,6 +218,7 @@ tar -C kit -xf websandbox-toolchain-linux-x86_64.tar.zst
 The archives install disjoint files under `kit/websandbox/`. The browser
 archive alone includes the [SDK](#use-the-browser-sdk), a ready-to-serve
 `build/payloads/plain/` (compiler, linker and `std`), and the mdBook adapter.
+The SDK and adapter are compiled. Building a site needs no npm or bundler.
 Keep each kit's `licenses/browser/` or `licenses/host/` directory intact;
 open its `index.html` for the applicable texts and source attachments.
 With Python 3.12+ and mdBook 0.5.4:
@@ -255,7 +257,8 @@ python3 -I tests/release.py dist --workspace build/nightly-2026-12-16/wild
 ```
 
 The [test](tests/release.py) checks the checksums, extracts into a temporary
-directory, builds the plain book with the browser archive alone, then bakes
+directory, builds the plain book with the browser archive alone, checks that
+the SDK and plugin declarations reached the site, then bakes
 `linker-utils` with the `paste` procedural macro. It runs both books in
 Chromium, checks the notices after extraction and on both sites, and
 rejects missing notices and mismatched inputs. For a separate
@@ -362,9 +365,12 @@ matching stage 1 Rust compiler and WASI SDK. Keep the toolchain's Cargo
 cache: staging resolves Wild's locked target graph offline and checks the
 cached crates against the lockfile, including the `zstd-sys` decoder sources.
 The staged SDK includes `licenses/` and its file digests in `notices.json`.
-No npm install or bundler is needed.
+Building from source also uses the [locked TypeScript compiler](package-lock.json).
+The resulting ES modules and `websandbox.d.ts` and `plugin.d.ts` declarations
+ship together. Consumers need neither TypeScript nor a bundler.
 
 ```sh
+npm ci --ignore-scripts
 python3 -I sdk.py nightly-2026-12-16
 python3 -I tests/serve.py presets/plain.toml
 ```
@@ -375,8 +381,9 @@ printing, streaming, interactive steps, diagnostics, panics and cancellation.
 Look for `PASS`. Substitute another baked preset to test its crates. Use
 `-o` with `sdk.py` for a new output directory; the test server accepts
 `--sdk`, `--payload` and `--port`.
-Run `node tests/output.mjs` to exercise a delayed output notification without
-building a toolchain.
+Run `node tests/output.mjs build/sdk/nightly-2026-12-16` to exercise a
+delayed worker notification. For that test alone, without a Rust build,
+run `node_modules/.bin/tsc` and `node tests/output.mjs build/js/sdk` instead.
 
 For your own page, serve `build/sdk/nightly-2026-12-16/` as `./sdk/` and a
 matching `build/payloads/<preset>/` as `./payload/`. Keep the directory
@@ -390,7 +397,7 @@ Cross-Origin-Embedder-Policy: require-corp
 ```
 
 The WASI host needs cross-origin isolation, `SharedArrayBuffer`, module
-workers and `Atomics.waitAsync`. Importing [websandbox.js](sdk/websandbox.js)
+workers and `Atomics.waitAsync`. Importing [websandbox.js](sdk/websandbox.ts)
 doesn't fetch the compiler. Call `load` only when the reader wants the
 download. A single compiler can run many edits.
 
@@ -441,6 +448,10 @@ try {
 - `simulation(source, options?)` keeps one [interactive program](#interactive-steps)
   alive between calls. Both `run` and `simulation` use the `websandbox` crate
   name for the SDK bridge. Plain `compile(source)` doesn't inject the bridge.
+- Both `run` and `simulation` accept an optional synchronous `onWasm(file)`
+  callback. It receives an `application/wasm` `Blob` once, as execution
+  starts, never on a compile error. This is the same module the worker runs,
+  including the bridge. Omit the callback to avoid making a copy.
 - Only one job can use a sandbox at a time. `stop()` ends a simulation, even
   between steps, or interrupts a compile or run. Await the pending call's
   `AbortError` before submitting the next job. `close()` releases the workers
@@ -539,7 +550,8 @@ and a preset for your own book. [mdbook.py](mdbook.py) runs `mdbook build`
 with the remote playground disabled, then adds `websandbox/` and relative
 links to the **generated HTML**, not the Markdown. Use the standard HTML
 renderer and a new output directory. `--sdk` and `--payload` override the
-default staged directories. Rebuild the SDK when its source changes.
+default staged directories. Rebuild the SDK when the [adapter](mdbook/run-snippets.ts)
+or SDK changes. Editing a book's own scripts only requires rebuilding the site.
 
 The adapter verifies the SDK notices under `websandbox/licenses/browser/`
 and any [baked crate notices](#review-baked-crate-notices) in the payload.
@@ -547,9 +559,9 @@ Each runnable block links to both through **Third-party licenses** at
 `websandbox/licenses/`, without downloading the compiler. Keep the applicable
 notices accessible in custom deployments too.
 
-Mark examples explicitly. Supply `fn main()` yourself, optionally hidden
-with mdBook's `# ` prefix. This keeps compiler line numbers identical to the
-editor's, without guessing which runtime a fragment needs.
+Only `rust,runnable` blocks opt in to execution. By default, supply `fn main()` yourself,
+optionally hidden with mdBook's `# ` prefix. A book can also supply a
+[wrapper for fragments](#book-rendering-hooks).
 
 ````markdown
 ```rust,runnable
@@ -559,9 +571,10 @@ println!("Hello, book!");
 ```
 ````
 
-- Unmarked blocks stay static. On pages without isolation or the required
-  browser APIs, the code is still readable without the controls.
-- **Edit** shows the full source. **Ctrl+Enter** or **Cmd+Enter** runs it;
+- Other Rust blocks stay read-only. Without isolation or the required
+  browser APIs, the code is still readable without the execution controls.
+- **Edit** keeps [folded regions](#fold-boilerplate) and shows mdBook's `# `
+  lines. **Ctrl+Enter** or **Cmd+Enter** runs the whole example;
   compiler messages link to the editor. **Reset** restores the book's text.
 - **Run** asks before loading the SDK or payload. Approval is remembered for
   this book path and payload when local storage is available. **Stop** can
@@ -574,21 +587,145 @@ println!("Hello, book!");
   [SDK headers](#use-the-browser-sdk). Review [binary distribution](THIRD_PARTY.md#binary-distribution)
   before publishing a site with a compiler or crates.
 
+### Download a compiled example
+
+After **Run** compiles an example, **Download WASM** saves `example.wasm`
+and shows [standalone JavaScript](mdbook/download.ts) for that module. The
+download includes your edits, hidden code and any Rust wrapper. It doesn't
+compile again. Editing, resetting or starting another run of the same block
+removes the old download and instructions.
+
+Use **Copy JS** and save the code as `example.js` beside `example.wasm`.
+Serve both files and your page over HTTP(S). No compiler, SDK, npm package
+or isolation headers are needed to run these two files.
+
+- For a regular program, put `<script type="module" src="./example.js"></script>`
+  in your HTML. The module runs `main` and logs Rust output to the console.
+- For a simulation, import `step` from `example.js` in a module. It starts with
+  fresh Rust state, not a snapshot of the running simulation. The book's
+  renderer isn't part of the download. For [gravity](tests/book/src/index.md#gravity):
+
+  ```js
+  import { step } from "./example.js";
+  const [height, kicks] = step([1]); // kick once
+  const next = step([0]);            // advance the same simulation
+  ```
+
+Unlike the book's worker, the copied code runs synchronously after loading.
+Use a worker for long calculations. Check the example's license and the
+linked **Third-party licenses** before redistributing the module.
+
+### Fold boilerplate
+
+Use standalone Rust comments to collapse parts of a [read-only](tests/book/src/examples/reading.md)
+or [runnable](tests/book/src/index.md#focus-on-the-functions) block. The same
+markers work in a `.rs` file included by mdBook.
+
+```rust
+use std::fmt::Display;
+// UNFOLD
+fn show(value: impl Display) {
+    println!("{value}");
+}
+// FOLD: Entry point
+fn main() {
+    show(42);
+}
+```
+
+Here the reader sees `show` between two expandable sections. `// FOLD` starts
+a closed region, optionally named with `// FOLD: label`. `// UNFOLD` resumes
+visible code. A leading `UNFOLD` folds from the start; a trailing `FOLD` folds
+to the end. Regions are independent, not nested. Inline comments and text in
+strings or block comments don't count. Expanding needs no compiler download.
+
+**Edit** starts with the same sections open. Each section has its own text
+selection and undo history. Expand one to edit it; closing it keeps the edits.
+The book's marker lines stay fixed and count toward source line numbers.
+Diagnostic links open the affected section. Where copying is enabled, mdBook's
+Copy button and the editor's **Copy all** include the entire source, markers
+and all. Folding never changes what the wrapper, compiler or book checker sees.
+
 ### Book rendering hooks
 
-Use mdBook's `additional-js` to define `window.websandbox`, as in
-[render.js](tests/book/render.js). Both hooks receive the original `code`
-element, a fresh `view` element for this run and a `signal` aborted when it
-ends. Use the signal to release controls, listeners and timers.
+All hooks are optional. List trusted, local scripts in `book.toml` in the
+order they should run, as in the [example book](tests/book/book.toml):
+
+```toml
+[output.html]
+additional-js = ["prepare.js", "render.js", "gravity.js"]
+```
+
+Each classic script extends `window.websandbox` rather than replacing it.
+No plugin is selected by URL. The standalone SDK doesn't import any of them.
+For example, instead of the sample [plain Rust wrapper](tests/book/prepare.js),
+a book with a [Clumsy payload](presets/clumsy.toml) could use this `prepare.js`:
+
+```js
+/** @type {NonNullable<Window["websandbox"]>} */
+const tensorBook = window.websandbox ??= {};
+tensorBook.prepare = ({ code }) => {
+  if (code.classList.contains("raw")) return;
+  return {
+    prefix: "#[clumsy_tensor::main]\nasync fn main() -> clumsy_tensor::Result<()> {",
+    suffix: "Ok(())\n}",
+  };
+};
+```
+
+Now a reader can edit just the body, including `.await` and `?`:
+
+````markdown
+```rust,runnable
+use clumsy_tensor::Tensor;
+let x = Tensor::from_slice(&[40.0_f32, 2.0], &[2])?;
+let sum = x.sum(.., false).await?;
+println!("{}", sum.get::<f32>(&[])?);
+```
+````
+
+The [adapter and book checker](mdbook/examples.ts) call `prepare({ code, source })`
+synchronously on ordinary fragments. Use `source` for the current text (including
+edits and hidden lines), and `code` for the original fence classes. Return
+nothing to compile as written. Otherwise the adapter inserts the prefix and
+suffix on separate lines, **not** in the editor. Diagnostic links, gutter marks
+and `compile_fail` checks use the authored lines; rustc's own text still shows
+the compiled file. Errors in the wrapper don't count as errors in the example.
+
+Simulation blocks and explicit crate-level `fn main` skip preparation.
+Detection skips comments, literals and nested groups but doesn't expand macros
+or evaluate `cfg`. For a macro-generated entry point, the hook above opts out
+on `rust,runnable,raw`. The macro or runtime belongs to the book's payload.
+
+Output and simulation hooks share the original `code`, a fresh `view` element
+per run and a `signal` aborted when it ends. Use the signal to release controls,
+listeners and timers. See [render.js](tests/book/render.js) for the default view.
 
 - `onOutput({ text, view, code, signal })` receives each [live chunk](#live-output),
   even after the text panel's 200,000-character display limit. Returning a
-  promise holds the next chunk until the renderer is ready.
+  promise holds the worker until the consumer is ready. **Don't await a new
+  step inside `onOutput`**: the current call is still waiting for acknowledgement.
 - `simulation({ step, view, code, signal })` drives `rust,runnable,simulation`
   blocks with [an `init` function](#interactive-steps). Await each `step(inputs)`
   and render the returned frame. The program lives until this hook returns,
   its promise settles or the reader presses Stop. The book defines the inputs
-  and frame layout.
+  and frame layout. Register `renderers.gravity` for `rust,runnable,simulation,gravity`.
+  One matching renderer name overrides `simulation`; multiple matches are an
+  error. With no match, a simulation needs the default `simulation` hook.
+
+In [gravity.js](tests/book/gravity.js) a canvas click records a kick. Only the
+frame loop calls `await step([kicks])`; overlapping steps reject. The same
+[Rust closure](tests/book/src/index.md#gravity) updates its velocity and returns
+height and kick count as a `Float64Array`. This needs no new Wasm export and
+doesn't interrupt a synchronous `main`.
+
+Plain JavaScript works as-is. To check the sample scripts against the generated
+[hook types](sdk/plugin.ts) in the built site, use the checkout's TypeScript:
+
+```sh
+node_modules/.bin/tsc --strict --noEmit --allowJs --checkJs --target ES2022 \
+  build/book/websandbox/sdk/plugin.d.ts tests/book/*.js
+```
 
 ### Test the built examples
 
@@ -605,6 +742,15 @@ using the site's SDK and payload. Normal examples must exit successfully;
 don't disable the reader's Run button. Simulations are initialized and closed
 without guessing inputs or testing the renderer. The command exits nonzero
 on failure or if it finds no examples.
+
+For the example book only, also run the [UI check](tests/plugins.cjs) for
+download consent, editing and copying folded code, diagnostic links, canvas
+clicks, Stop and rerun. It also runs downloaded modules with their copied
+JavaScript in a separate page without the SDK:
+
+```sh
+python3 -I tests/serve.py --book build/book --test tests/plugins.cjs
+```
 
 ## Port the recipe
 

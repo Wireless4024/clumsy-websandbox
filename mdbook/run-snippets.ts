@@ -1,33 +1,25 @@
-// mdBook has already removed the `# ` prefixes. textContent includes its
-// hidden lines, so the editor, tests and rustc all use the same source.
-export function examples(doc) {
-  return [...doc.querySelectorAll("main pre > code.language-rust.runnable")].map(code => ({
-    code, source: code.textContent,
-    mode: code.classList.contains("simulation") ? "simulation" : "run",
-  }));
-}
+import type { Diagnostic, WebSandbox } from "./sdk/websandbox.js";
+import type { Editor } from "./editor.js";
+import { usage } from "./download.js";
+import { foldExamples } from "./folds.js";
+import { type Example, examples, exampleLine, prepare, renderer } from "./examples.js";
 
-function element(tag, className = "", textContent = "") {
+function element<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", textContent = "") {
   return Object.assign(document.createElement(tag), { className, textContent });
 }
 
-function button(text, onclick, style) {
+function button(text: string, onclick: () => void, style = "") {
   return Object.assign(element("button", style, text), { type: "button", onclick });
 }
 
-// rustc also reports the SDK's entry macro in this file. Only authored lines
-// can be selected in the editor or satisfy a compile_fail expectation.
-export function exampleLine(spans, file, lines) {
-  return spans?.find(s => s.is_primary && s.file_name === file && s.line_start <= lines)?.line_start;
-}
-
 const payload = new URL("./payload/", import.meta.url);
-const mb = bytes => `${Math.ceil(bytes / 1e6)} MB`;
+const mb = (bytes: number) => `${Math.ceil(bytes / 1e6)} MB`;
 
-function mount(config) {
+function mount(config: { websandbox: string; size: number; source: string }) {
   const key = `websandbox:${payload.pathname}`;
-  let compiler, active, asking;
-  let pageApproval;
+  let compiler: WebSandbox | null = null;
+  let active: Block | null = null, asking: Block | null = null;
+  let pageApproval: boolean | undefined;
 
   // Another chapter can revoke consent while this page is open. Only rely
   // on a page-local decision when the browser won't store the preference.
@@ -36,7 +28,7 @@ function mount(config) {
     try { return localStorage.getItem(key) === config.websandbox; } catch { return false; }
   }
 
-  async function permission(allow) {
+  async function permission(allow: boolean) {
     try {
       if (allow) localStorage.setItem(key, config.websandbox);
       else localStorage.removeItem(key);
@@ -60,28 +52,40 @@ function mount(config) {
       block.runButton.classList.toggle("snippet-stop", running);
       block.runButton.disabled = !!active && !running;
       block.editButton.disabled = block.resetButton.disabled = running;
-      if (block.editor) block.editor.input.readOnly = running;
+      if (block.editor) block.editor.readOnly = running;
       block.forgetButton.hidden = !agreed || !!active;
     }
   }
 
   class Block {
-    constructor({ code, source, mode }) {
-      this.code = code;
-      this.source = source;
-      this.mode = mode;
-      this.pre = code.parentElement;
+    readonly pre;
+    readonly box;
+    readonly bar = element("div", "snippet-bar");
+    readonly runButton;
+    readonly editButton;
+    readonly resetButton;
+    readonly forgetButton;
+    readonly status;
+    readonly output;
+    controller?: AbortController;
+    removeDownload?: () => void;
+    view?: HTMLElement;
+    editor: Editor | null = null;
+    errors: number[] = [];
+
+    constructor(readonly example: Example) {
+      this.pre = example.code.parentElement!;
       this.box = element("div", "snippet");
       this.pre.replaceWith(this.box);
       this.runButton = button("Run", () => {
         if (active === this) {
-          this.controller.abort();
+          this.controller?.abort();
           compiler?.stop();
         } else this.run();
       }, "snippet-run");
       this.editButton = button("Edit", () => this.edit());
       this.resetButton = button("Reset", () => {
-        this.editor.element.remove();
+        this.editor?.element.remove();
         this.editor = null;
         this.pre.hidden = this.editButton.hidden = false;
         this.resetButton.hidden = true;
@@ -91,19 +95,20 @@ function mount(config) {
       this.forgetButton = button("Forget permission", () => permission(false), "snippet-forget");
       this.status = element("span", "snippet-status");
       this.status.setAttribute("role", "status");
-      const bar = element("div", "snippet-bar");
       const licenses = element("a", "snippet-licenses", "Third-party licenses");
-      licenses.href = new URL("./licenses/", import.meta.url);
+      licenses.href = new URL("./licenses/", import.meta.url).href;
       licenses.target = "_blank";
       licenses.rel = "noopener";
-      bar.append(this.runButton, this.editButton, this.resetButton, this.status, this.forgetButton, licenses);
+      this.bar.append(this.runButton, this.editButton, this.resetButton, this.status, this.forgetButton, licenses);
       this.output = element("div", "snippet-output");
       this.output.hidden = true;
-      this.box.append(this.pre, bar, this.output);
+      this.box.append(this.pre, this.bar, this.output);
     }
 
     clear() {
       if (asking === this) asking = null;
+      this.removeDownload?.();
+      this.removeDownload = undefined;
       this.output.replaceChildren();
       this.output.hidden = true;
       this.view?.remove();
@@ -111,23 +116,45 @@ function mount(config) {
       this.say("");
     }
 
-    say(text, style = "") {
+    offerDownload(file: Blob) {
+      const link = element("a");
+      link.href = URL.createObjectURL(file);
+      link.download = "example.wasm";
+      let panel: HTMLDetailsElement | undefined;
+      const download = button("Download WASM", () => {
+        link.click();
+        if (!panel) {
+          panel = usage(link.download, this.example.mode);
+          this.bar.after(panel);
+        }
+        panel.open = true;
+      });
+      this.status.before(download);
+      this.removeDownload = () => {
+        URL.revokeObjectURL(link.href);
+        download.remove();
+        panel?.remove();
+      };
+    }
+
+    say(text: string, style = "") {
       this.status.textContent = text;
       this.status.className = `snippet-status ${style}`;
     }
 
-    show(node) {
+    show(node: Node) {
       this.output.hidden = false;
       this.output.append(node);
     }
 
-    async edit(line) {
+    async edit(line?: number) {
       if (!this.editor) {
         const { Editor } = await import("./editor.js");
         if (this.editor) return;
-        this.editor = new Editor(this.pre, { text: this.source, onRun: () => this.run() });
-        this.editor.input.addEventListener("input", () => this.clear());
-        this.editor.mark(this.errors ?? []);
+        const parts = folds.get(this.example.code) ?? [{ text: this.example.source }];
+        this.editor = new Editor(this.pre, parts, () => this.run());
+        this.editor.element.addEventListener("input", () => this.clear());
+        this.editor.mark(this.errors);
         this.pre.hidden = this.editButton.hidden = true;
         this.resetButton.hidden = false;
         refresh(); // A warning can open the editor read-only during a simulation.
@@ -136,14 +163,13 @@ function mount(config) {
       else this.editor.focus();
     }
 
-    diagnose(diagnostics) {
+    diagnose(diagnostics: Diagnostic[], program: ReturnType<typeof prepare>) {
       if (!diagnostics.length) return;
-      const lines = (this.editor?.value ?? this.source).split("\n").length;
       for (const { level, rendered, spans } of diagnostics) {
         const error = level === "error";
         const diagnostic = element("pre", "snippet-diagnostic", rendered.trimEnd());
         if (error) diagnostic.classList.add("snippet-error");
-        const line = exampleLine(spans, config.source, lines);
+        const line = exampleLine(spans, config.source, program);
         if (line) {
           if (error) this.errors.push(line);
           this.show(button(`Go to line ${line}`, () => this.edit(line)));
@@ -175,13 +201,13 @@ function mount(config) {
       this.controller = new AbortController();
       const { signal } = this.controller;
       // Module imports and book hooks may not settle when the run is stopped.
-      const stopped = new Promise(resolve => signal.addEventListener("abort", () => resolve(), { once: true }));
+      const stopped = new Promise<void>(resolve => signal.addEventListener("abort", () => resolve(), { once: true }));
       refresh();
       try {
         if (!compiler) {
           this.say("Loading compiler…");
           const sdk = await Promise.race([stopped, import("./sdk/websandbox.js")]);
-          if (signal.aborted) return;
+          if (!sdk || signal.aborted) return;
           if (!approved()) return this.ask();
           compiler = await sdk.WebSandbox.load(payload, {
             signal, cacheName: key, expectedId: config.websandbox,
@@ -189,12 +215,13 @@ function mount(config) {
           });
         }
         this.say("Compiling and running…");
-        await this.execute(this.editor?.value ?? this.source, signal, stopped);
+        await this.execute(compiler, signal, stopped);
       } catch (error) {
         if (!signal.aborted) {
-          this.show(element("pre", "snippet-diagnostic snippet-error", String(error.message ?? error)));
+          const message = error instanceof Error ? error.message : String(error);
+          this.show(element("pre", "snippet-diagnostic snippet-error", message));
           this.say("Could not run", "snippet-error");
-          if (!error.diagnostics) {
+          if (!(error instanceof Error && "diagnostics" in error)) {
             compiler?.close();
             compiler = null;
           }
@@ -207,13 +234,15 @@ function mount(config) {
       }
     }
 
-    async execute(source, signal, stopped) {
+    async execute(compiler: WebSandbox, signal: AbortSignal, stopped: Promise<void>) {
+      const { code, mode } = this.example;
+      const program = prepare({ code, mode, source: this.editor?.value ?? this.example.source });
       // Each run gets a fresh view. A stopped renderer cannot paint over a new one.
       const view = this.view = element("div", "snippet-view");
       this.output.before(view);
-      const context = { view, code: this.code, signal };
+      const context = { view, code, signal };
       const printed = document.createTextNode("");
-      const onOutput = text => {
+      const onOutput = (text: string) => {
         if (!printed.parentNode) {
           const pre = element("pre", "snippet-printed");
           pre.append(printed);
@@ -223,25 +252,25 @@ function mount(config) {
         if (room >= 0) printed.appendData(text.length > room ? text.slice(0, room) + "\n[output truncated]" : text);
         return window.websandbox?.onOutput?.({ ...context, text });
       };
-      if (this.mode === "simulation") {
-        const render = window.websandbox?.simulation;
-        if (!render) throw new Error("This example needs a book simulation renderer");
+      const options = { onOutput, onWasm: (file: Blob) => this.offerDownload(file) };
+      if (mode === "simulation") {
+        const render = renderer(code);
         // Show compilation diagnostics at initialization only. Step failures
         // carry the same diagnostics alongside the runtime error.
-        const sim = await compiler.simulation(source, { onOutput }).catch(error => {
-          this.diagnose(error.diagnostics ?? []);
+        const sim = await compiler.simulation(program.source, options).catch(error => {
+          this.diagnose(error.diagnostics ?? [], program);
           throw error;
         });
         try {
-          this.diagnose(sim.diagnostics);
+          this.diagnose(sim.diagnostics, program);
           this.say("Running");
           await Promise.race([stopped, render({ ...context, step: sim.step })]);
         } finally {
           sim.close();
         }
       } else {
-        const result = await compiler.run(source, { onOutput });
-        this.diagnose(result.diagnostics);
+        const result = await compiler.run(program.source, options);
+        this.diagnose(result.diagnostics, program);
         if (result.code === null) return this.say("Did not compile", "snippet-error");
         if (result.panicked) return this.say("Panicked", "snippet-error");
         if (result.code !== 0) return this.say(result.trap || `Exit code ${result.code}`, "snippet-error");
@@ -257,8 +286,11 @@ function mount(config) {
   refresh();
 }
 
-const script = document.querySelector("script[data-websandbox]");
+// Reading and expanding examples needs neither a compiler nor isolation.
+const folds = foldExamples(document);
+const script = document.querySelector<HTMLScriptElement>("script[data-websandbox]");
 if (script && globalThis.crossOriginIsolated && typeof SharedArrayBuffer !== "undefined" &&
     typeof Worker !== "undefined" && typeof Atomics.waitAsync === "function") {
-  mount(script.dataset);
+  const { websandbox, size, source } = script.dataset;
+  if (websandbox && size && source) mount({ websandbox, size: Number(size), source });
 }

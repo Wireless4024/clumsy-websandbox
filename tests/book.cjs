@@ -4,7 +4,7 @@ const { readdirSync } = require("node:fs");
 const { chromium } = require("playwright");
 
 async function checkBook(paths) {
-  const { examples, exampleLine } = await import("./websandbox/run-snippets.js");
+  const { examples, prepare, exampleLine } = await import("./websandbox/examples.js");
   if (examples(document).length) {
     const link = document.querySelector(".snippet-bar a.snippet-licenses");
     const index = link && await fetch(link.href);
@@ -25,13 +25,16 @@ async function checkBook(paths) {
       const response = await fetch(path);
       if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
       const doc = new DOMParser().parseFromString(await response.text(), "text/html");
-      for (const [i, { code, source, mode }] of examples(doc).entries()) {
+      for (const [i, example] of examples(doc).entries()) {
+        const { code, mode } = example;
         const label = `${path} block ${i + 1}`;
         const checks = ["compile_fail", "no_run", "should_panic"].filter(flag => code.classList.contains(flag));
         const [expect] = checks;
         const timer = setTimeout(() => sandbox.stop(), 60_000);
         total++;
         try {
+          const program = prepare(example);
+          const { source } = program;
           if (checks.length > 1 || (mode === "simulation" && expect === "should_panic")) {
             throw new Error(`incompatible flags: ${code.className}`);
           }
@@ -39,8 +42,7 @@ async function checkBook(paths) {
             const result = await sandbox.compile(source, { mode });
             if (expect === "compile_fail") {
               const file = doc.querySelector("script[data-websandbox]").dataset.source;
-              const lines = source.split("\n").length;
-              const rejected = result.diagnostics.some(d => d.level === "error" && exampleLine(d.spans, file, lines));
+              const rejected = result.diagnostics.some(d => d.level === "error" && exampleLine(d.spans, file, program));
               if (result.wasm || !rejected) throw new Error("expected a compiler error in the example");
             } else if (!result.wasm) throw result;
           } else if (mode === "simulation") {
