@@ -12,7 +12,10 @@ export type Renderer = (context: View & Pick<Simulation, "step">) => void | Prom
 
 /** Register hooks from classic scripts listed in the book's additional-js. */
 export interface BookHooks {
-  /** Wrap a fragment in whole lines. Return nothing to compile the editor text as written. */
+  /**
+   * Wrap a fragment in whole lines or return nothing to compile it as written.
+   * Use source and code.classList, not the page URL: the checker runs on the index page.
+   */
   prepare?(fragment: { code: HTMLElement; source: string }): { prefix: string; suffix: string } | void;
   /** Acknowledge each chunk before the worker continues; do not wait for another step here. */
   onOutput?(context: View & { text: string }): void | Promise<void>;

@@ -685,12 +685,16 @@ println!("{}", sum.get::<f32>(&[])?);
 ````
 
 The [adapter and book checker](mdbook/examples.ts) call `prepare({ code, source })`
-synchronously on ordinary fragments. Use `source` for the current text (including
-edits and hidden lines), and `code` for the original fence classes. Return
-nothing to compile as written. Otherwise the adapter inserts the prefix and
-suffix on separate lines, **not** in the editor. Diagnostic links, gutter marks
-and `compile_fail` checks use the authored lines; rustc's own text still shows
-the compiled file. Errors in the wrapper don't count as errors in the example.
+synchronously on ordinary fragments. Choose a wrapper using `source` (the current
+text, including edits and hidden lines) and the fence classes on `code`. The
+[book checker](tests/book.cjs) loads scripts on the index page and parses each
+chapter without navigating to it. Use a fence class such as `raw` rather than
+`location.pathname` or the live page DOM to distinguish examples.
+
+Return nothing to compile as written. Otherwise the adapter inserts the prefix
+and suffix on separate lines, **not** in the editor. Diagnostic links, gutter
+marks and `compile_fail` checks use the authored lines; rustc's own text still
+shows the compiled file. Errors in the wrapper don't count as errors in the example.
 
 Simulation blocks and explicit crate-level `fn main` skip preparation.
 Detection skips comments, literals and nested groups but doesn't expand macros
