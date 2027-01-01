@@ -185,7 +185,7 @@ def browser_files(tools, work, jobs):
     # A source SDK carries the notices itself. The archive installs them next
     # to the host notices, outside the SDK's executable assets.
     (sdk / "licenses").rename(work / "browser")
-    for name in ("mdbook.py", "check_pages.py", "mdbook/editor.js", "mdbook/run-snippets.js", "mdbook/run-snippets.css"):
+    for name in ("mdbook.py", "check_pages.py"):
         files.append((ROOT / name, name))
     return base, files
 

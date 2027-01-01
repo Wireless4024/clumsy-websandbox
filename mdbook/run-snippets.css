@@ -83,6 +83,29 @@
     text-decoration: underline;
 }
 
+/* Standalone JavaScript appears only after the reader takes the module. */
+.snippet-usage {
+    padding: var(--pad);
+    border-top: 1px solid var(--table-border-color);
+}
+.snippet-usage summary {
+    color: var(--links);
+    cursor: pointer;
+}
+.snippet-usage > button {
+    float: right;
+    margin: 0 0 0.6em 1em;
+    font-size: 0.8em;
+}
+.snippet-usage > p {
+    font-size: 0.9em;
+    margin: 0.6em 0;
+}
+.snippet-usage pre {
+    clear: both;
+    margin: 0;
+}
+
 /* Output */
 
 .snippet-output {
@@ -129,6 +152,38 @@
 }
 .snippet-ask button {
     margin-right: 0.5rem;
+}
+
+/* The full Rust source stays available to mdBook's Copy button. */
+pre > code.language-rust[hidden],
+.hide-boring + .snippet-folds .boring {
+    display: none;
+}
+.snippet-folds > span,
+.snippet-folds details > span {
+    display: block;
+}
+.snippet-folds summary,
+.snippet-edits summary {
+    color: var(--links);
+    background: color-mix(in srgb, currentColor 7%, transparent);
+    border-radius: 0.25em;
+    padding: 0.25em 0.65em;
+    margin: 0.2em 0;
+    cursor: pointer;
+    user-select: none;
+    white-space: normal;
+}
+.snippet-folds summary:hover,
+.snippet-edits summary:hover {
+    background: color-mix(in srgb, currentColor 14%, transparent);
+}
+.snippet-edits.hljs {
+    font-family: var(--mono-font);
+    padding: 0;
+}
+.snippet-edits .snippet-copy {
+    margin: 0 var(--pad) 0.5em;
 }
 
 /* The editor: line numbers, then three layers of the same size. The reader types into a

@@ -2,4 +2,4 @@
 title = "WebSandbox examples"
 
 [output.html]
-additional-js = ["render.js"]
+additional-js = ["prepare.js", "render.js", "gravity.js"]

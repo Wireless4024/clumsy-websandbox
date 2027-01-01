@@ -6,7 +6,7 @@ import { runInNewContext } from "node:vm";
 const ack = new Int32Array(new SharedArrayBuffer(4));
 const self = {};
 const events = [];
-const worker = readFileSync(new URL("../sdk/snippet.js", import.meta.url), "utf8");
+const worker = readFileSync(`${process.argv[2]}/snippet.js`, "utf8");
 runInNewContext(worker, {
   self, TextDecoder,
   WebAssembly: {

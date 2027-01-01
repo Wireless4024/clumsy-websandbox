@@ -23,14 +23,14 @@ class Handler(SimpleHTTPRequestHandler):
         super().end_headers()
 
 
-def serve(site, port, label, test=False):
+def serve(site, port, label, test=None):
     with ThreadingHTTPServer(("127.0.0.1", port), partial(Handler, directory=site)) as server:
         url = f"http://127.0.0.1:{server.server_port}/"
         if test:
             thread = threading.Thread(target=server.serve_forever)
             thread.start()
             try:
-                return subprocess.run(["node", ROOT / "tests/book.cjs", site, url]).returncode
+                return subprocess.run(["node", test, site, url]).returncode
             finally:
                 server.shutdown()
                 thread.join()
@@ -45,7 +45,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("preset", type=Path, nargs="?")
     parser.add_argument("--book", type=Path, help="serve a site built by mdbook.py instead of a preset")
-    parser.add_argument("--test", action="store_true", help="check the book's examples in Chromium, then exit")
+    parser.add_argument("--test", type=Path, nargs="?", const=ROOT / "tests/book.cjs", metavar="SCRIPT",
+                        help="run a Chromium check and exit (default: check all runnable examples)")
     parser.add_argument("--port", type=int)
     parser.add_argument("--sdk", type=Path)
     parser.add_argument("--payload", type=Path)

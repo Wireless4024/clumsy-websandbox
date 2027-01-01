@@ -3,10 +3,9 @@
 Fix the type error in the editor, then run again.
 
 ```rust,runnable,compile_fail
-# fn main() {
+// A comment mentioning fn main() is not an entry point.
 let answer: i32 = "42";
 println!("{answer}");
-# }
 ```
 
 This example is expected to panic.

@@ -30,7 +30,8 @@ def install(site, sdk, licenses, payload, manifest):
         if page == site / "print.html":
             continue
         html = page.read_text()
-        if "language-rust" not in html or "runnable" not in html:
+        # UNFOLD also contains FOLD. The adapter checks actual Rust comments.
+        if "language-rust" not in html or ("runnable" not in html and "FOLD" not in html):
             continue
         root = "../" * (len(page.relative_to(site).parts) - 1) + "websandbox/"
         before, end, after = html.partition("</head>")
@@ -42,10 +43,8 @@ def install(site, sdk, licenses, payload, manifest):
 ''' + end + after)
 
     dest = site / "websandbox"
-    dest.mkdir()
-    for name in ("editor.js", "run-snippets.js", "run-snippets.css"):
-        shutil.copyfile(ROOT / "mdbook" / name, dest / name)
-    shutil.copytree(sdk, dest / "sdk", ignore=shutil.ignore_patterns("licenses"))
+    shutil.copytree(sdk / "mdbook", dest)
+    shutil.copytree(sdk, dest / "sdk", ignore=shutil.ignore_patterns("licenses", "mdbook"))
     browser = dest / "licenses/browser"
     shutil.copytree(licenses, browser)
     expected = json.loads((sdk / "notices.json").read_text())
@@ -85,7 +84,8 @@ def main():
     sdk = args.sdk or ROOT / "build/sdk" / nightly
     payload = args.payload or ROOT / "build/payloads" / args.preset.stem
     manifest = json.loads((payload / "manifest.json").read_text())
-    if manifest["nightly"] != nightly or not (sdk / "websandbox.js").is_file():
+    if (manifest["nightly"] != nightly or not (sdk / "websandbox.js").is_file()
+            or not (sdk / "mdbook/run-snippets.js").is_file()):
         parser.error(f"first stage the {nightly} SDK and bake {args.preset}")
     base = json.loads((sdk / "base.json").read_text())
     if (base is not None or "base" in manifest) and base != manifest.get("base", manifest["id"]):

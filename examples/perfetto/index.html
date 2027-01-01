@@ -1,0 +1,112 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clumsy → Perfetto</title>
+<style>
+  body { font: 16px/1.5 system-ui; margin: 2vw; background: #f5f7fa; color: #152845 }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 1em }
+  h1 { font-size: 1.25rem; margin: 0 auto 0 0 }
+  button { background: #045b55; color: white; border: 0; border-radius: .45rem;
+           padding: .6rem 1.1rem; font: inherit; cursor: pointer }
+  button:disabled { opacity: .6; cursor: progress }
+  a { color: #045b55 }
+  output { font-variant-numeric: tabular-nums; font-weight: bold }
+  iframe { border: 1px solid #cad2df; border-radius: .45rem; width: 100%; height: 76vh }
+</style>
+<header>
+  <h1>Clumsy Tensor → Perfetto</h1>
+  <output></output>
+  <a hidden download="step.pftrace">Download .pftrace</a>
+  <button>Download compiler and run</button>
+</header>
+<p>Compile <a href="trace.rs">trace.rs</a> in this tab and sum 262,144 ones.
+The compiler and libraries are a large download. The finished sample trace
+will be shared with the embedded viewer at <strong>ui.perfetto.dev</strong>.</p>
+<p role="status"></p>
+<main></main>
+<script type="module">
+  import { WebSandbox } from './sdk/websandbox.js';
+
+  const button = document.querySelector('button');
+  const status = document.querySelector('[role="status"]');
+  const download = document.querySelector('a[download]');
+  const view = document.querySelector('main');
+  const origin = 'https://ui.perfetto.dev';
+  let program;
+
+  async function compileStep() {
+    const source = await fetch('./trace.rs');
+    if (!source.ok) throw new Error(`trace.rs: HTTP ${source.status}`);
+    const sandbox = await WebSandbox.load('./payload/', {
+      onProgress({ loaded, total }) {
+        status.textContent = `Loading compiler: ${Math.round(100 * loaded / total)}%`;
+      },
+    });
+    try {
+      status.textContent = 'Compiling trace.rs…';
+      const { wasm, diagnostics } = await sandbox.compile(await source.text());
+      if (!wasm) throw new Error(diagnostics.map(d => d.rendered).join('\n'));
+      return WebAssembly.compile(wasm);
+    } finally {
+      sandbox.close();
+    }
+  }
+
+  function showTrace(buffer) {
+    // A Blob keeps the download usable after transferring the buffer to the viewer.
+    download.href = URL.createObjectURL(new Blob([buffer]));
+    download.hidden = false;
+    const frame = document.createElement('iframe');
+    frame.title = 'Perfetto timeline';
+    frame.setAttribute('credentialless', '');
+    frame.src = origin + '/#!/?mode=embedded';
+    view.replaceChildren(frame);
+    status.textContent = `Trace ready (${buffer.byteLength} bytes). Waiting for Perfetto…`;
+    const timer = setInterval(() => frame.contentWindow.postMessage('PING', origin), 200);
+    const timeout = setTimeout(() => {
+      finish();
+      frame.remove();
+      status.textContent = 'Perfetto did not reply. Download the trace and open it in ui.perfetto.dev.';
+    }, 30000);
+    function ready(event) {
+      if (event.source !== frame.contentWindow || event.origin !== origin || event.data !== 'PONG') return;
+      finish();
+      frame.contentWindow.postMessage({ perfetto: { buffer, title: 'Clumsy tensor step' } }, origin, [buffer]);
+      status.textContent = 'Sent to Perfetto. Times cover the host calls, not compilation or trace encoding.';
+    }
+    function finish() {
+      clearInterval(timer);
+      clearTimeout(timeout);
+      window.removeEventListener('message', ready);
+      button.disabled = false;
+    }
+    window.addEventListener('message', ready);
+  }
+
+  button.onclick = async () => {
+    button.disabled = true;
+    if (!download.hidden) URL.revokeObjectURL(download.href);
+    download.hidden = true;
+    view.replaceChildren();
+    document.querySelector('output').textContent = '';
+    try {
+      // Compile once; each run of this small, trusted program gets fresh memory.
+      program ??= await compileStep();
+      button.textContent = 'Run again';
+      let buffer;
+      const instance = await WebAssembly.instantiate(program, {
+        host: {
+          now_ms: () => performance.now(),
+          // Take a copy now. Rust drops the Vec as soon as run() returns.
+          trace(ptr, len) { buffer = instance.exports.memory.buffer.slice(ptr, ptr + len); },
+        },
+      });
+      const sum = instance.exports.run();
+      document.querySelector('output').textContent = `sum = ${sum}`;
+      showTrace(buffer);
+    } catch (error) {
+      status.textContent = String(error);
+      button.disabled = false;
+    }
+  };
+</script>

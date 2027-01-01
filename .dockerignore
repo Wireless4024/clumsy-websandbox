@@ -16,11 +16,15 @@
 !toolchain.py
 !wasm_macros.py
 !mdbook/*.css
-!mdbook/*.js
+!mdbook/*.ts
+!package.json
+!package-lock.json
+!tsconfig.json
 !presets/linker-utils.rs
 !presets/linker-utils.toml
 !recipes/
-!sdk/*.js
+!sdk/*.ts
+!sdk/kernel/*.d.ts
 !sdk/main.rs
 !tests/book.cjs
 !tests/browser.html
